@@ -264,13 +264,47 @@ func findCodex() string {
 			return p
 		}
 	}
+	return packagedCodex()
+}
+
+func packagedCodex() string {
+	kernel := windows.NewLazySystemDLL("kernel32.dll")
+	list := kernel.NewProc("GetPackagesByPackageFamily")
+	pathOf := kernel.NewProc("GetPackagePathByFullName")
+	if list.Find() != nil || pathOf.Find() != nil {
+		return ""
+	}
+	family := windows.StringToUTF16Ptr("OpenAI.Codex_2p2nqsd0c76g0")
+	var count, size uint32
+	rc, _, _ := list.Call(uintptr(unsafe.Pointer(family)), uintptr(unsafe.Pointer(&count)), 0, uintptr(unsafe.Pointer(&size)), 0)
+	if rc != uintptr(windows.ERROR_INSUFFICIENT_BUFFER) || count == 0 || size == 0 {
+		return ""
+	}
+	names := make([]*uint16, count)
+	buf := make([]uint16, size)
+	rc, _, _ = list.Call(uintptr(unsafe.Pointer(family)), uintptr(unsafe.Pointer(&count)), uintptr(unsafe.Pointer(&names[0])), uintptr(unsafe.Pointer(&size)), uintptr(unsafe.Pointer(&buf[0])))
+	if rc != 0 {
+		return ""
+	}
+	for _, name := range names[:count] {
+		var root [32768]uint16
+		n := uint32(len(root))
+		rc, _, _ = pathOf.Call(uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&root[0])))
+		if rc != 0 {
+			continue
+		}
+		path := filepath.Join(windows.UTF16ToString(root[:]), "app", "resources", "codex.exe")
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			return path
+		}
+	}
 	return ""
 }
 func (s *Service) CodexPath() string { return findCodex() }
 func (s *Service) CheckCodex(ctx context.Context) (string, error) {
 	path := findCodex()
 	if path == "" {
-		return "", errors.New("请安装 Codex CLI 并将 codex.exe 加入 PATH 后重启")
+		return "", errors.New("未能定位当前 Windows 用户的 Codex CLI。请检查桌面版安装或 PATH，然后重新检测")
 	}
 	if !s.consent(ctx, "Codex 本机检测", path, "仅本次执行 --version 和 app-server --help。使用应用数据目录，不读取登录凭据或发送项目资料。") {
 		return "", errors.New("未授权执行")

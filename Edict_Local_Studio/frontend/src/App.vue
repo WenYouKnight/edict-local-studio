@@ -6,6 +6,7 @@ import type { Document, Folder, Project, Task, WorkLog, WeeklyReport } from '../
 import BusinessFlow from './BusinessFlow.vue'
 import TaskReview from './TaskReview.vue'
 import TaskDetails from './TaskDetails.vue'
+import DispatchDocument from './DispatchDocument.vue'
 import Tickets from './Tickets.vue'
 import Agents from './Agents.vue'
 import DataSettings from './DataSettings.vue'
@@ -13,11 +14,34 @@ import TaskReferences from './TaskReferences.vue'
 const codex=ref('')
 const checkingDocument=ref<Document|null>(null)
 const ticketSource=ref<WorkLog|null>(null)
+import {Task as TaskModel} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
+import {nextStep} from './taskStart'
 const editingTask=ref<Task|null>(null)
-async function taskSaved(){
+const configuring=ref(false)
+const dispatcher=ref<InstanceType<typeof DispatchDocument>|null>(null)
+const editor=ref<InstanceType<typeof TaskDetails>|null>(null)
+function newTask(){
+  if(!selectedProject.value)return
+  const task=new TaskModel({projectId:selectedProject.value.id,status:'needs_info'})
+  task.details.priority='标准'
+  editingTask.value=task
+}
+const dispatch=ref<{title:string,description:string}|null>(null)
+function openDispatch(title='',description=''){dispatch.value={title,description}}
+function receiveDocument(doc:Document){
+  dispatch.value=null
+  documents.value.unshift(doc)
+  if(editingTask.value) {
+    editor.value?.selectDraft(doc)
+  } else {
+    page.value='specs'
+    setMessage('已保存需求草稿，请核对后确认版本',true)
+  }
+}
+async function taskSaved(message:string){
   editingTask.value=null
   await refresh()
-  setMessage('任务已更新',true)
+  setMessage(message,true)
 }
 const reviewing = ref<Task|null>(null)
 const dragging = ref<Task|null>(null)
@@ -55,7 +79,6 @@ const logEnd = ref(defaultReportEnd)
 const logProjectId = ref('')
 
 const showProjectForm = ref(false)
-const showTaskForm = ref(false)
 const showDocumentForm = ref(false)
 const showLogForm = ref(false)
 const editingLog = ref<WorkLog | null>(null)
@@ -67,9 +90,6 @@ const projectGoal = ref('')
 const projectTechStack = ref('')
 const projectConstraints = ref('')
 const projectFolders = ref<Folder[]>([])
-const taskTitle = ref('')
-const taskDescription = ref('')
-const taskDocumentId = ref('')
 const documentTitle = ref('')
 const documentBody = ref('')
 const documentKind = ref('需求规格')
@@ -101,9 +121,6 @@ const latestVersionByDocument = computed(() => {
   return latest
 })
 const latestDocuments = computed(() => documents.value.filter(item => latestVersionByDocument.value.get(item.id) === item.version))
-function confirmedSpec(item:Document){return item.status==='confirmed' && ['需求规格','缺陷规格'].includes(item.kind)}
-const confirmedDocuments = computed(() => latestDocuments.value.filter(confirmedSpec))
-const confirmedDocumentVersions = computed(() => documents.value.filter(confirmedSpec))
 const activeTaskCount = computed(() => tasks.value.filter(item => !['done', 'blocked'].includes(item.status)).length)
 const logCategoryLabels: Record<string, string> = { meeting: '会议', support: '临时支持', other: '其他工作', progress: '任务进展', delivery: '已验收交付', risk: '风险与阻塞' }
 const pageLabels: Record<Page, string> = { overview: '总览', board: '任务看板', specs: '需求文档', flow: '业务流程图', tickets:'独立工单', logs: '工作记录', reports: '周报', settings: '设置', agents:'AI 协作', verification:'测试与验证' }
@@ -433,24 +450,6 @@ async function confirmDocument(document: Document) {
   }
 }
 
-async function createTask() {
-  if (!selectedProject.value || !taskTitle.value.trim()) return setMessage('请填写任务标题')
-  try {
-    const selectedDocument = confirmedDocuments.value.find(item => item.id === taskDocumentId.value)
-    const created=await Desk.CreateTask(selectedProject.value.id, taskTitle.value, taskDescription.value, taskDocumentId.value, selectedDocument?.version ?? 0)
-    await selectProject(selectedProject.value)
-    taskTitle.value = ''
-    taskDescription.value = ''
-    taskDocumentId.value = ''
-    showTaskForm.value = false
-    page.value = 'board'
-    editingTask.value=tasks.value.find(t=>t.id===created.id) ?? null
-    setMessage('任务已加入看板', true)
-  } catch (error) {
-    setMessage(String(error))
-  }
-}
-
 async function moveTask(task: Task, status: string) {
   if (status === 'done' && !window.confirm('确认已检查任务结果并通过验收？')) return
   try {
@@ -459,26 +458,6 @@ async function moveTask(task: Task, status: string) {
     await loadWorkLogs()
     setMessage('任务状态已更新', true)
   } catch (error) {
-    setMessage(String(error))
-  }
-}
-
-async function rebindTask(task: Task, value: string) {
-  const separator = value.lastIndexOf('|')
-  if (separator < 1) return
-  const documentId = value.slice(0, separator)
-  const version = Number(value.slice(separator + 1))
-  const document = documents.value.find(item => item.id === documentId && item.version === version)
-  if (!document || !window.confirm(`将“${task.title}”重新绑定到“${document.title} v${version}”？旧版本绑定会保留在任务历史中。`)) {
-    if (selectedProject.value) await selectProject(selectedProject.value)
-    return
-  }
-  try {
-    await Desk.RebindTaskDocument(task.id, documentId, version)
-    if (selectedProject.value) await selectProject(selectedProject.value)
-    setMessage(`任务已绑定到规格 v${version}`, true)
-  } catch (error) {
-    if (selectedProject.value) await selectProject(selectedProject.value)
     setMessage(String(error))
   }
 }
@@ -516,10 +495,6 @@ function startRevision(document: Document) {
   documentTitle.value = document.title
   documentBody.value = document.body
   showDocumentForm.value = true
-}
-
-function documentLabel(id: string) {
-  return documents.value.find(item => item.id === id)?.title ?? '规格文档'
 }
 
 function formatDate(value: string) {
@@ -611,26 +586,30 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
         </template>
 
         <template v-else-if="page === 'board'">
-          <div class="page-heading compact-heading"><div><div class="eyebrow">{{ selectedProject?.name || '选择一个项目' }}</div><h1>任务看板</h1><p>每项研发任务都要绑定已确认的需求规格才能开始实现。</p></div><button class="button primary" :disabled="!selectedProject" @click="showTaskForm = true"><span>＋</span> 新建任务</button></div>
+          <div class="page-heading compact-heading"><div><div class="eyebrow">{{ selectedProject?.name || '选择一个项目' }}</div><h1>任务看板</h1></div>
+            <div class="topbar-actions">
+              <button class="text-button" :disabled="!selectedProject" @click="openDispatch()">补需求文档</button>
+              <button class="button primary" :disabled="!selectedProject" @click="newTask">新建任务</button>
+            </div>
+          </div>
           <div v-if="!selectedProject" class="empty-state"><div class="empty-art">▦</div><h3>选择一个项目开始</h3><p>从侧边栏选择项目，或先创建一个新项目。</p><button class="button primary" @click="startNewProject">新建项目</button></div>
           <div v-else class="board-wrap"><div class="board-toolbar"><span><i class="tiny-check"></i> {{ tasks.length }} 项任务</span><span>规格检查已启用</span></div><div class="board-grid">
             <section v-for="column in columns" :key="column.id" class="board-column" @dragover.prevent @drop.prevent="dragging && dragging.status!==column.id && moveTask(dragging,column.id)">
               <div class="column-heading"><span class="column-dot" :class="column.tone"></span><h2>{{ column.title }}</h2><span class="column-count">{{ tasks.filter(task => task.status === column.id).length }}</span></div>
               <div class="task-stack">
                 <article v-for="task in tasks.filter(item => item.status === column.id)" :key="task.id" class="task-card" draggable="true" @dragstart="dragging=task" @dragend="dragging=null">
-                  <div class="task-card-top"><span class="task-type">研发任务</span><span class="task-priority">{{ task.status === 'blocked' ? '阻塞' : task.status === 'done' ? '已验收' : task.details.priority }}</span></div>
-                  <p v-if="task.details.tags || task.details.due">{{task.details.tags}} {{task.details.due}}</p>
-                  <p v-if="task.status!=='done'">{{task.details.question || (!task.details.impact ? '待确认改动范围' : task.details.impact==='design' && !task.details.designId ? '待绑定技术设计' : '')}}</p>
-                  <h3>{{ task.title }}</h3><p v-if="task.description">{{ task.description }}</p>
-                  <p v-if="task.details.owner">{{task.details.department}} / {{task.details.owner}}</p>
-                  <div class="task-spec" :class="{ missing: !task.documentId }"><span>▤</span> {{ task.documentId ? documentLabel(task.documentId) + ' · v' + task.documentVersion : '等待需求规格' }}</div>
-                  <select class="task-spec-select" :value="task.documentId ? `${task.documentId}|${task.documentVersion}` : ''" :aria-label="`重新绑定 ${task.title} 的需求规格`" @change="rebindTask(task, ($event.target as HTMLSelectElement).value)"><option value="" disabled>{{ task.documentId ? '更换已确认规格版本' : '绑定已确认规格' }}</option><option v-for="version in confirmedDocumentVersions" :key="`${version.id}-${version.version}`" :value="`${version.id}|${version.version}`">{{ version.title }} · v{{ version.version }}</option></select>
-                  <details v-if="task.documentBindings?.length" class="task-binding-history"><summary>规格绑定历史 · {{ task.documentBindings.length }}</summary><span v-for="binding in task.documentBindings" :key="`${binding.documentId}-${binding.version}`">{{ binding.title }} · v{{ binding.version }}</span></details>
-                  <button class="text-button" @click="editingTask=task">任务详情与开工检查</button>
-                  <button class="text-button" @click="reviewing=task">验证证据与时间线</button>
-                  <div class="task-card-bottom"><span>{{ formatDate(task.updatedAt) }}</span><select :value="task.status" aria-label="更改任务状态" @change="moveTask(task, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value=task.status"><option v-for="next in columns" :key="next.id" :value="next.id">移至 {{ next.title }}</option></select></div>
+                  <h3>{{task.title}}</h3>
+                  <p v-if="task.details.owner || task.details.due">{{task.details.owner}} {{task.details.due}}</p>
+                  <div class="task-card-bottom">
+                    <button v-if="['in_progress','review','done'].includes(task.status)" class="text-button" @click="reviewing=task">{{task.status==='done'?'查看验收':'验证与验收'}}</button>
+                    <button v-else class="text-button" @click="editingTask=task">{{nextStep(!!task.documentId,task.details) || (task.status==='blocked'?'查看阻塞':'开始开发')}}</button>
+                    <details class="task-binding-history"><summary>更多</summary>
+                      <button class="text-button" @click="editingTask=task">任务详情</button>
+                      <button class="text-button" @click="reviewing=task">验证与时间线</button>
+                      <select v-if="task.status!=='done'" :value="task.status" aria-label="更改任务状态" @change="moveTask(task, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value=task.status"><option v-for="next in columns" :key="next.id" :value="next.id">{{next.id===task.status?'移动任务':'移至 '+next.title}}</option></select>
+                    </details>
+                  </div>
                 </article>
-                <button v-if="column.id === 'needs_info' && tasks.filter(task => task.status === column.id).length === 0" class="add-task-card" :disabled="!selectedProject" @click="showTaskForm = true">＋ 添加任务</button>
                 <div v-if="tasks.filter(task => task.status === column.id).length === 0 && column.id !== 'needs_info'" class="column-empty">暂无任务</div>
               </div>
             </section>
@@ -661,7 +640,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
           <BusinessFlow v-if="selectedProject" :key="selectedProject.id" :project="selectedProject" :documents="documents" @log="logFlow" />
           <div v-else class="empty-state"><h3>请先从侧边栏选择项目</h3></div>
         </template>
-        <Agents v-else-if="page==='agents'" :key="selectedProject?.id" :project-id="selectedProject?.id" :tasks="tasks" :documents="documents" :codex="codex" @changed="refresh" />
+        <Agents v-else-if="page==='agents'" :key="selectedProject?.id" :project-id="selectedProject?.id" :tasks="tasks" :documents="documents" :codex="codex" @detected="codex=$event" @changed="refresh" />
         <Tickets v-else-if="page==='tickets'" :source="ticketSource" @changed="loadWorkLogs" />
         <template v-else-if="page === 'logs'">
           <div class="page-heading compact-heading"><div><div class="eyebrow">会议、支持与研发进展</div><h1>工作记录</h1><p>记录可关联项目，也可以留空用于跨项目周报中的杂项。</p></div><button class="button primary" @click="startNewLog"><span>＋</span> 补记工作</button></div>
@@ -710,10 +689,10 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
       <p v-if="errorMessage" role="alert">{{errorMessage}}</p>
     </div>
   </div>
-  <div v-if="editingTask" class="modal-backdrop" @click.self="editingTask=null">
-    <div class="modal-card document-modal"><div class="modal-header"><h2>任务详情与开工检查</h2><button class="close-button" @click="editingTask=null">×</button></div>
-      <TaskDetails :task="editingTask" :documents="documents" @saved="taskSaved" />
-      <TaskReferences v-if="selectedProject?.id===editingTask.projectId" :task="editingTask" :project="selectedProject" />
+  <div v-if="editingTask" class="modal-backdrop">
+    <div class="modal-card document-modal"><div class="modal-header"><h2>{{editingTask.id?'任务详情':'新建任务'}}</h2><button class="close-button" :disabled="editor?.busy" @click="editingTask=null;refresh()">×</button></div>
+      <TaskDetails ref="editor" :task="editingTask" :documents="documents" :outline="templateForDocument('技术设计')" @dispatch="openDispatch" @document="doc=>documents=[doc,...documents.filter(d=>d.id!==doc.id||d.version!==doc.version)]" @saved="taskSaved" />
+      <details v-if="editingTask.id && selectedProject?.id===editingTask.projectId"><summary>项目引用</summary><TaskReferences :task="editingTask" :project="selectedProject" /></details>
     </div>
   </div>
   <div v-if="exportPreview" class="modal-backdrop" @click.self="exportPreview=undefined">
@@ -758,14 +737,14 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
     </form>
   </div>
 
-  <div v-if="showTaskForm" class="modal-backdrop" @click.self="showTaskForm = false">
-    <form class="modal-card" @submit.prevent="createTask"><div class="modal-header"><div><div class="eyebrow">{{ selectedProject?.name }}</div><h2>创建研发任务</h2></div><button class="close-button" type="button" @click="showTaskForm = false">×</button></div>
-      <label>任务标题<input v-model="taskTitle" autofocus placeholder="描述一个可独立验收的改动" /></label>
-      <label>任务说明<textarea v-model="taskDescription" rows="3" placeholder="补充实现范围或背景"></textarea></label>
-      <label>已确认的需求规格<select v-model="taskDocumentId"><option value="">暂不关联，任务会停留在“待补充规格”</option><option v-for="document in confirmedDocuments" :key="document.id" :value="document.id">{{ document.title }} · v{{ document.version }}</option></select></label>
-      <div class="modal-note">不关联已确认规格的任务无法进入待办或开始实现。</div>
-      <div class="modal-actions"><button class="button secondary" type="button" @click="showTaskForm = false">取消</button><button class="button primary" type="submit">创建任务</button></div>
-    </form>
+  <DispatchDocument ref="dispatcher" v-if="dispatch && selectedProject" :project="selectedProject" :title="dispatch.title" :description="dispatch.description"
+    :outline="templateForDocument('需求规格')" @close="dispatch=null" @saved="receiveDocument"
+    @configure="configuring=true" />
+  <div v-if="configuring" class="modal-backdrop">
+    <div class="modal-card document-modal">
+      <div class="modal-header"><h2>模型设置</h2><button class="close-button" @click="configuring=false;dispatcher?.reloadModels()">×</button></div>
+      <Agents :project-id="selectedProject?.id" :tasks="tasks" :documents="documents" :codex="codex" @detected="codex=$event" />
+    </div>
   </div>
 
   <div v-if="showDocumentForm" class="modal-backdrop" @click.self="showDocumentForm = false">

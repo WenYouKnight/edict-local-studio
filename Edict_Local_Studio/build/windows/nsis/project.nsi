@@ -34,7 +34,7 @@ Unicode true
 ## Include the wails tools
 ####
 !define WAILS_INSTALL_SCOPE "user"
-!define INFO_PRODUCTVERSION "0.6.4"
+!define INFO_PRODUCTVERSION "0.6.5"
 !define INFO_COPYRIGHT "© 2026 Edict Local Studio contributors"
 !define WAILS_WIN10_REQUIRED "需要 Windows 10 或更高版本。"
 !define WAILS_ARCHITECTURE_NOT_SUPPORTED "此安装包仅支持 Windows x64。"

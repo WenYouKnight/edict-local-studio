@@ -5,7 +5,12 @@ import * as Desk from '../bindings/github.com/WenYouKnight/edict-local-studio/in
 import {Model} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/app/models'
 import {Role,type Task,type Document,type TextPlan} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
 const props=defineProps<{projectId?:string,tasks:Task[],documents:Document[],codex:string}>()
-const emit=defineEmits<{changed:[]}>()
+const emit=defineEmits<{changed:[],detected:[path:string]}>()
+async function checkCodex(){
+ const path=await Desk.CodexPath()
+ emit('detected',path)
+ status.value=path?await Desk.CheckCodex():'未定位到 CLI，请检查当前 Windows 账户的 Codex 桌面安装或 PATH'
+}
 const urls:Record<string,string>={OpenAI:'https://api.openai.com/v1/chat/completions',DeepSeek:'https://api.deepseek.com/chat/completions','兼容服务':''}
 const config=ref(new Model({provider:'OpenAI',endpoint:urls.OpenAI}))
 const key=ref(''),status=ref(''),running=ref(''),busy=ref(false)
@@ -106,9 +111,9 @@ async function saveDraft(){
  <button v-if="running" class="button primary" @click="Desk.StopModel(running)">停止 {{running}} 请求</button>
  <fieldset class="agents" :disabled="busy">
   <aside class="report-editor">
-   <strong>Codex App Server</strong><small>{{codex||'未找到 codex.exe，请检查 PATH'}}</small>
+   <strong>Codex App Server</strong><small style="overflow-wrap:anywhere">{{codex||'尚未定位到 Codex CLI'}}</small>
    <small>当前只检测连接。无法逐次审批读写和命令时停止执行，请手动实现并补录验证证据。</small>
-   <button class="button secondary" @click="perform(async()=>{status=await Desk.CheckCodex()})">检查版本与登录</button>
+   <button class="button secondary" @click="perform(checkCodex)">重新检测并检查登录</button>
    <details :open="!models.length"><summary>API 连接</summary>
     <label>服务商<select v-model="config.provider" @change="key='';config.endpoint=urls[config.provider];config.name=''"><option v-for="(_,p) in urls" :key="p">{{p}}</option></select></label>
     <label>完整接口地址<input v-model.trim="config.endpoint" :readonly="config.provider!=='兼容服务'" placeholder="https://…/chat/completions"></label>

@@ -6,7 +6,7 @@ Edict Local Studio 是面向个人开发者的本地 AI 研发工作台。项目
 
 当前代码提供 Windows 桌面应用原型，包含本地项目管理（目标、说明、技术栈、约束、代码目录、编辑、归档和恢复）、多种 Markdown 文档模板、需求规格草稿与不可覆盖的版本确认、历史版本恢复为新修订及导出、任务规格绑定与重新绑定历史、任务看板、工作记录和周报。规格确认会检查目标与背景、范围与约束、预期行为和验收标准均有实际内容。任务状态变化会生成去重的里程碑记录。周报可按本地日期范围和项目生成、编辑、查看来源并导出 Markdown。
 
-当前为 Windows x64 v0.6.1 预览版。仓库尚未发布稳定版。文本子任务支持依赖交接与并行处理。Codex 自动修改代码、自动执行测试、代码工作区调度及完整安装验收尚未完成。
+当前为 Windows x64 v0.6.2 预览版。仓库尚未发布稳定版。文本子任务支持依赖交接与并行处理。Codex 自动修改代码、自动执行测试和代码工作区调度尚未开放。
 
 ## AI 协作与授权
 
@@ -73,7 +73,11 @@ Vue 脚本和 JS、TS 支持具名函数或块体箭头函数开头的静态 fet
 
 ## Windows 预览版打包
 
-发布者 WenYouKnight。目标系统为 Windows 10 或 11 x64，需要 Microsoft Edge WebView2 Runtime。仓库维护者可在 GitHub Actions 中手动运行 Windows preview，下载工作流产物并对照 SHA-256。该流程不会自动发布 Release。当前版本未经签名与完整安装验收。
+发布者 WenYouKnight。目标系统为 Windows 10 或 11 x64，需要 Microsoft Edge WebView2 Runtime。推送至 `codex/windows-validation` 时，Windows preview 工作流会构建并验证安装包。工作流产物含 SHA-256 校验文件，不自动发布 Release。当前版本未经签名。
+
+GitHub 托管的 Windows Server 2025 已验证 0.6.1 首次安装、升级至 0.6.2、重新启动、同版覆盖安装和卸载。升级检查对比程序哈希、注册版本及安装前后的数据库哈希。样本是首次启动创建的数据库，未覆盖全部历史业务数据迁移。
+
+Windows 11 客户端 Build 26300 已验证独立目录下两次启动、窗口响应、WebView2、数据库创建与正常退出。Windows 10 客户端尚待实测。可在对应系统使用 PowerShell 7.4 或更高版本运行 `./Edict_Local_Studio/build/windows/verify-desktop.ps1 -OutputDirectory <包含应用程序的目录> -Windows 11`。Windows 10 使用 `-Windows 10`。脚本会核对宿主类型及版本，在指定目录中创建新的临时配置目录，不安装应用。
 
 本地打包需安装 NSIS 3。脚本会查找 PATH 和 NSIS 默认安装目录。在仓库根目录用 PowerShell 7 执行 `./Edict_Local_Studio/build/windows/package.ps1`。安装程序和校验文件默认位于应用目录下的 bin 文件夹，可使用 `-OutputDirectory` 指定其他绝对路径。分发时只需提供以 `-installer.exe` 结尾的安装包和对应的 `.sha256` 文件。
 

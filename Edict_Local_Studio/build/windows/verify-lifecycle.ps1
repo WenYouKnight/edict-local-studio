@@ -91,7 +91,18 @@ function Invoke-Setup {
     Wait-ForState 'Installer files' { Test-Path "$install\uninstall.exe" }
     Invoke-Next
     Invoke-Next
-    if (!$setup.WaitForExit(15000) -or $setup.ExitCode) { throw 'Setup failed' }
+    if (!$setup.WaitForExit(3000)) {
+        $caption = [Wizard]::Text($next)
+        Write-Host "Remaining page: $caption"
+        if ($caption -eq '&Finish' -and [Wizard]::GetLastActivePopup($window) -eq $window) {
+            Invoke-Next
+        }
+        if (!$setup.WaitForExit(30000)) {
+            $popup = [Wizard]::GetLastActivePopup($window)
+            throw "Setup still running: $([Wizard]::Text($popup)) $([Wizard]::Text([Wizard]::GetDlgItem($popup,65535)))"
+        }
+    }
+    if ($setup.ExitCode) { throw "Setup exited with $($setup.ExitCode)" }
     foreach ($file in @($exe, "$install\Edict-agreement.txt", "$install\Edict-third-party.txt")) {
         if (!(Test-Path $file)) { throw "Missing $file" }
     }

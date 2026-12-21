@@ -23,7 +23,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .app-shell { min-height: 100vh; display: grid; grid-template-columns: 244px minmax(0, 1fr); }
 .sidebar { position: sticky; top: 0; height: 100vh; padding: 27px 15px 18px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: #fbfcfd; }
 .brand-row { display: flex; align-items: center; gap: 11px; padding: 0 9px; margin-bottom: 35px; }
-.brand-mark { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 11px; background: #26775f; color: white; font-weight: 750; font-size: 19px; box-shadow: 0 4px 9px #26775f26; }
+.brand-mark { width: 35px; height: 35px; filter: drop-shadow(0 3px 4px #26775f26); }
 .brand-name { color: #202635; font-size: 16px; font-weight: 720; letter-spacing: -.025em; }
 .brand-subtitle { margin-top: 2px; color: #9aa1ad; font-size: 8px; font-weight: 700; letter-spacing: .16em; }
 .local-dot { width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: #51ab83; box-shadow: 0 0 0 3px #e5f3ec; }

@@ -31,6 +31,8 @@ jobs:
       - name: Verify local workflows
         working-directory: Edict_Local_Studio
         run: go test -count=1 -v ./internal/...
+      - name: Install Wails resource generator
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
       - name: Build Windows x64 installer
         shell: pwsh
         run: |

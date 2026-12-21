@@ -16,8 +16,18 @@ try {
     npm run build
     if ($LASTEXITCODE) { throw 'frontend build failed' }
 } finally { Pop-Location }
-go build -trimpath -tags production -ldflags '-s -w -H windowsgui' -o $binary .
-if ($LASTEXITCODE) { throw 'go build failed' }
+$wails = Get-Command wails3.exe -ErrorAction SilentlyContinue
+if (!$wails) { $wails = Get-Command (Join-Path (go env GOPATH) 'bin/wails3.exe') }
+$resource = Join-Path (Get-Location) 'wails_windows_amd64.syso'
+if (Test-Path -LiteralPath $resource) { throw "Existing build resource: $resource" }
+try {
+    & $wails.Source generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out $resource
+    if ($LASTEXITCODE -or !(Test-Path -LiteralPath $resource)) { throw 'Windows resource generation failed' }
+    go build -trimpath -tags production -ldflags '-s -w -H windowsgui' -o $binary .
+    if ($LASTEXITCODE) { throw 'go build failed' }
+} finally {
+    if (Test-Path -LiteralPath $resource) { Remove-Item -LiteralPath $resource }
+}
 
 $notices = [System.Collections.Generic.List[string]]::new()
 $notices.Add((Get-Content -Raw -Encoding utf8 build/windows/nsis/privacy.txt))

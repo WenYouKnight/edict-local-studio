@@ -1,10 +1,10 @@
 {
 	"fixed": {
-		"file_version": "0.6.3"
+		"file_version": "0.6.4"
 	},
 	"info": {
 		"0409": {
-			"ProductVersion": "0.6.3",
+			"ProductVersion": "0.6.4",
 			"CompanyName": "Edict Local Studio contributors",
 			"FileDescription": "本地 AI 研发工作台",
 			"LegalCopyright": "© 2026, Edict Local Studio contributors",

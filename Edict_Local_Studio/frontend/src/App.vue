@@ -535,7 +535,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand-row">
-        <div class="brand-mark">E</div>
+        <img class="brand-mark" src="./edict.png" alt="" />
         <div><div class="brand-name">Edict</div><div class="brand-subtitle">LOCAL STUDIO</div></div>
         <span class="local-dot" title="数据保存在本机"></span>
       </div>

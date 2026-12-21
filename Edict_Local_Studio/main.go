@@ -15,6 +15,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed frontend/src/edict.png
+var appIcon []byte
+
 func main() {
 	if err := run(); err != nil {
 		text, _ := windows.UTF16PtrFromString("无法打开安装目录中的应用数据。请确认安装在 C 盘以外且有写入权限。\n\n" + err.Error())
@@ -64,6 +67,7 @@ func run() error {
 
 	appHost := application.New(application.Options{
 		Name:        "Edict Local Studio",
+		Icon:        appIcon,
 		Description: "本地 AI 研发工作台",
 		Services:    []application.Service{application.NewService(service)},
 		Windows:     application.WindowsOptions{WebviewUserDataPath: filepath.Join(dataDir, "webview")},

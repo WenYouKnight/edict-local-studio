@@ -18,13 +18,10 @@ async function readRepo(f:Folder){
  }catch(e){status.value=f.name+' · '+String(e)}
  finally{pending=undefined;busy.value=false}
 }
-function exportDesign(){
- const blob=new Blob(['# '+props.task.title+' · 设计说明\n\n'+result.value+'\n'],{type:'text/markdown;charset=utf-8'})
- const link=document.createElement('a')
- link.href=URL.createObjectURL(blob)
- link.download='Figma-设计说明-'+Date.now()+'.md'
- link.click()
- setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+async function exportDesign(){
+ try {
+  status.value='已保存到 '+await Desk.SaveMarkdown('Figma-设计说明.md','# '+props.task.title+' · 设计说明\n\n'+result.value+'\n')
+ }catch(e){status.value=String(e)}
 }
 async function read(action:()=>Promise<string>,isDesign=false){
  design.value=isDesign

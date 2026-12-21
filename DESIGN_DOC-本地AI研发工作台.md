@@ -215,11 +215,15 @@ EdictLocalStudio/
 └─ tests/                       # 单元、集成和安装测试
 ```
 
-建议的数据目录：
+Windows 安装版在用户选择的非 C 盘安装目录下创建 `data`。工作台创建和管理的文件按下列布局保存：
 
 ```text
-<用户选择的数据目录>/
+<安装目录>/data/
 ├─ edict.db
+├─ webview/
+├─ temp/
+├─ exports/
+├─ restores/
 ├─ projects/<project-id>/
 │  ├─ documents/
 │  ├─ attachments/
@@ -230,7 +234,7 @@ EdictLocalStudio/
 └─ settings.json
 ```
 
-`settings.json` 只保存非秘密设置和凭据引用。API Key 保存到 Windows 系统凭据存储。
+`settings.json` 只保存非秘密设置和凭据引用。现有模型配置使用当前 Windows 用户的 DPAPI 加密后保存为 `.dpapi` 文件。首次切换到安装目录时，应用从旧位置创建数据库快照并保留原副本。恢复整库时在 `restores` 中生成新副本，验证后重启切换。卸载保留 `data`。应用不会搬移 Windows 或第三方运行时的系统文件。
 
 ### 5.2 关键数据关系
 

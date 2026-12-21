@@ -316,6 +316,13 @@ export function SaveFlowLinks(project: string, scenario: string, data: string): 
 }
 
 /**
+ * SaveMarkdown saves a generated document in the application's exports directory.
+ */
+export function SaveMarkdown(name: string, content: string): $CancellablePromise<string> {
+    return $Call.ByID(3311936320, name, content);
+}
+
+/**
  * SaveProject persists project metadata and directory associations together.
  */
 export function SaveProject(project: store$0.Project): $CancellablePromise<store$0.Project> {

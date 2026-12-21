@@ -30,6 +30,14 @@ func NewService(dataDir string) (*Service, error) {
 	configDir := dataDir
 	if path, e := os.ReadFile(filepath.Join(configDir, "data-location")); e == nil {
 		dataDir = string(path)
+		rel, err := filepath.Rel(filepath.Join(configDir, "restores"), dataDir)
+		if err != nil || rel == "." || filepath.Base(rel) != rel || rel == ".." {
+			return nil, errors.New("恢复目录必须位于安装目录的 data\\restores 内")
+		}
+		resolved, err := filepath.EvalSymlinks(dataDir)
+		if err != nil || !strings.EqualFold(filepath.Clean(dataDir), resolved) {
+			return nil, errors.New("恢复目录不可用或已被重定向")
+		}
 		if _, err := os.Stat(filepath.Join(dataDir, "edict.db")); err != nil {
 			return nil, errors.New("数据目录不可用，请重新连接磁盘或检查 " + filepath.Join(configDir, "data-location"))
 		}

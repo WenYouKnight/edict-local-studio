@@ -270,32 +270,23 @@ async function exportReport() {
     setMessage(String(error))
   }
 }
-function downloadReport(){
+async function downloadReport(){
   if(!exportPreview.value)return
   try {
-    const blob = new Blob([exportPreview.value.markdown], { type: 'text/markdown;charset=utf-8' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = exportPreview.value.name
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 0)
+    const path = await Desk.SaveMarkdown(exportPreview.value.name, exportPreview.value.markdown)
     exportPreview.value=undefined
-    setMessage('已请求保存周报 Markdown', true)
+    setMessage('已保存到 ' + path, true)
   } catch (error) {
     setMessage(String(error))
   }
 }
 
-function exportDocument(spec: Document) {
+async function exportDocument(spec: Document) {
   const markdown = `# ${spec.title}\n\n- 类型：${spec.kind}\n- 版本：v${spec.version}\n- 状态：${spec.status === 'confirmed' ? '已确认' : '草稿'}\n\n${spec.body.trim()}\n`
-  const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  const safeTitle = spec.title.replace(/[<>:"/\\|?*\x00-\x1F]/g, '-').trim() || '需求文档'
-  link.download = `${safeTitle}-v${spec.version}.md`
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 0)
-  setMessage(`已导出 ${spec.title} v${spec.version}`, true)
+  try {
+    const path = await Desk.SaveMarkdown(`${spec.title}-v${spec.version}.md`, markdown)
+    setMessage('已保存到 ' + path, true)
+  } catch (error) { setMessage(String(error)) }
 }
 
 async function openReportSources(report: WeeklyReport) {
@@ -696,7 +687,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
           <div class="page-heading compact-heading"><div><div class="eyebrow">本地工作区</div><h1>设置</h1><p>查看应用数据位置和当前项目工作区。</p></div></div>
           <DataSettings :project-id="selectedProject?.id" @changed="refresh" />
           <details class="report-editor"><summary>看板列名称</summary><label v-for="(c,i) in columns" :key="c.id">{{defaults[i].title}} <input v-model="c.title" maxlength="14" @change="renameColumn(i)"></label></details>
-          <section class="settings-card"><div><h2>应用数据目录</h2><p>SQLite 数据库保存在此目录。</p></div><code>{{ dataDirectory }}</code></section>
+          <section class="settings-card"><div><h2>当前数据库目录</h2><p>缓存、备份和导出位于安装目录下的 data 文件夹。</p></div><code>{{ dataDirectory }}</code></section>
           <section v-if="selectedProject" class="settings-card project-details-card"><div><h2>{{ selectedProject.name }}</h2><p>{{ selectedProject.description || '项目说明未填写' }}</p><p><strong>目标</strong> {{ selectedProject.goal || '未填写' }}</p><p><strong>技术栈</strong> {{ selectedProject.techStack || '未填写' }}</p><p><strong>约束</strong> {{ selectedProject.constraints || '未填写' }}</p><p><strong>工作区目录 · {{ selectedProject.folders.length }}</strong></p>
             <p v-for="folder in selectedProject.folders" :key="folder.id" class="folder-path">
               <strong>{{ folder.role || '未分类' }} · {{ folder.name }}</strong> {{ folder.path }}

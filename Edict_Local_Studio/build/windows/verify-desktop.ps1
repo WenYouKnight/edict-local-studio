@@ -34,12 +34,13 @@ if ($system.InstallationType -ne 'Client' -or $build -lt 10240 -or
 }
 $exe = Get-Item -LiteralPath (Join-Path $OutputDirectory 'Edict_Local_Studio.exe')
 $profileDir = New-Item -ItemType Directory -Path (Join-Path $exe.DirectoryName ("desktop-" + [guid]::NewGuid()))
+$exe = Copy-Item -LiteralPath $exe.FullName -Destination $profileDir.FullName -PassThru
 $envOverride = @{
     APPDATA = $profileDir.FullName
     LOCALAPPDATA = $profileDir.FullName
     WEBVIEW2_USER_DATA_FOLDER = (Join-Path $profileDir.FullName 'WebView')
 }
-$db = Join-Path $profileDir.FullName 'Edict Local Studio\edict.db'
+$db = Join-Path $profileDir.FullName 'data\edict.db'
 foreach ($attempt in 1,2) {
     $app = Start-Process -FilePath $exe.FullName -WorkingDirectory $profileDir.FullName -WindowStyle Hidden -Environment $envOverride -PassThru
     try {
@@ -57,6 +58,9 @@ foreach ($attempt in 1,2) {
         } until ($ready -or [datetime]::UtcNow -gt $deadline)
         Write-Host "Window=$window WebView2=$($web.ProcessId) Database=$(Test-Path -LiteralPath $db)"
         if (!$ready) { throw 'Missing responsive window, WebView2 or database' }
+        if (!(Test-Path "$profileDir\data\webview\*") -or (Test-Path "$profileDir\WebView") -or (Test-Path "$profileDir\Edict Local Studio")) {
+            throw 'Unexpected WebView2 or database storage location'
+        }
         if (![DesktopProbe]::PostMessageW($window,16,0,0) -or !$app.WaitForExit(15000) -or $app.ExitCode) { throw 'Shutdown failed' }
         if ((Get-Item -LiteralPath $db).Length -eq 0) { throw 'Empty database' }
         Write-Host "Windows $Windows build $build launch $attempt passed"

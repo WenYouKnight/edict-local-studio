@@ -41,10 +41,7 @@ func (s *Service) Health(ctx context.Context) (string, error) {
 const maxBackup = 256 << 20
 
 func (s *Service) ExportData(ctx context.Context, project string, diagnostic bool) (string, error) {
-	dir, err := s.ChooseFolder()
-	if err != nil || dir == "" {
-		return "", err
-	}
+	var err error
 	kind := "全部业务数据"
 	if project != "" {
 		kind = "单项目数据"
@@ -54,7 +51,7 @@ func (s *Service) ExportData(ctx context.Context, project string, diagnostic boo
 		kind = "诊断"
 		warning = "只含时间、平台、运行时版本和数据库检查结论。"
 	}
-	path := filepath.Join(dir, "Edict-"+kind+"-"+time.Now().Format("20060102-150405")+".json")
+	path := filepath.Join(s.configDir, "backups", "Edict-"+kind+"-"+time.Now().Format("20060102-150405")+".json")
 	if !approve("导出"+kind, path+"\n"+warning) {
 		return "", errors.New("已取消导出")
 	}
@@ -109,6 +106,35 @@ func readBackup() ([]byte, error) {
 	return data, err
 }
 
+// SaveMarkdown saves a generated document in the application's exports directory.
+func (s *Service) SaveMarkdown(name, content string) (string, error) {
+	name = strings.Map(func(r rune) rune {
+		if r < 32 || strings.ContainsRune(`<>:"/\|?*`, r) {
+			return '-'
+		}
+		return r
+	}, name)
+	name = strings.Trim(name, " .")
+	title := []rune(strings.TrimSuffix(name, ".md"))
+	if len(title) > 70 {
+		title = title[:70]
+	}
+	f, err := os.CreateTemp(filepath.Join(s.configDir, "exports"), "Edict-"+string(title)+"-*.md")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.WriteString(content)
+	closeErr := f.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}
+
 func (s *Service) ImportProject(ctx context.Context, name string) error {
 	if strings.TrimSpace(name) == "" {
 		return errors.New("请为副本填写新名称")
@@ -132,11 +158,7 @@ func (s *Service) PrepareData(ctx context.Context, restore bool) (string, error)
 	if err != nil {
 		return "", err
 	}
-	dir, err := s.ChooseFolder()
-	if err != nil || dir == "" {
-		return "", err
-	}
-	path := filepath.Join(dir, "Edict-"+time.Now().Format("20060102-150405"))
+	path := filepath.Join(s.configDir, "restores", "Edict-"+time.Now().Format("20060102-150405"))
 	if !approve("下次启动切换数据目录", "写入新副本并保留原库：\n"+path+"\n完成后请立即重启。重启前的后续变更只写入旧库。") {
 		return "", errors.New("已取消切换")
 	}

@@ -131,8 +131,16 @@ if ($version -le [version]'0.6.1') { throw 'Expected an upgrade from 0.6.1' }
 Invoke-Setup "$env:GITHUB_WORKSPACE\baseline\Edict_Local_Studio\bin" '0.6.1'
 Test-Launch
 $hash = (Get-FileHash $db).Hash
+$legacy = $db
+$drive = Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Where-Object DeviceID -ne 'C:' | Sort-Object DeviceID | Select-Object -First 1
+if (!$drive) { throw 'Missing secondary local disk' }
+$install = Join-Path ($drive.DeviceID + '\') 'Edict Local Studio'
+$exe = Join-Path $install 'Edict_Local_Studio.exe'
+$db = Join-Path $install 'data\edict.db'
 Invoke-Setup $current $version.ToString()
-if ((Get-FileHash $db).Hash -ne $hash) { throw 'Database changed during upgrade' }
+Test-Launch
+if ((Get-FileHash $legacy).Hash -ne $hash) { throw 'Legacy database changed during upgrade' }
+if (!(Test-Path "$install\data\webview\*")) { throw 'Missing local WebView2 profile' }
 Test-Launch
 $hash = (Get-FileHash $db).Hash
 Invoke-Setup $current $version.ToString()

@@ -34,7 +34,7 @@ Unicode true
 ## Include the wails tools
 ####
 !define WAILS_INSTALL_SCOPE "user"
-!define INFO_PRODUCTVERSION "0.6.2"
+!define INFO_PRODUCTVERSION "0.6.3"
 !define INFO_COPYRIGHT "© 2026 Edict Local Studio contributors"
 !define WAILS_WIN10_REQUIRED "需要 Windows 10 或更高版本。"
 !define WAILS_ARCHITECTURE_NOT_SUPPORTED "此安装包仅支持 Windows x64。"
@@ -61,6 +61,7 @@ VIAddVersionKey "ProductName"     "${INFO_PRODUCTNAME}"
 ManifestDPIAware true
 
 !include "MUI.nsh"
+!include "FileFunc.nsh"
 
 !define MUI_ICON "..\icon.ico"
 !define MUI_UNICON "..\icon.ico"
@@ -93,11 +94,7 @@ ManifestDPIAware true
 
 Name "${INFO_PRODUCTNAME}"
 OutFile "${INSTALLER_PATH}"
-!if "${WAILS_INSTALL_SCOPE}" == "user"
-    InstallDir "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
-!else
-    InstallDir "$PROGRAMFILES64\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}"
-!endif
+InstallDir "D:\${INFO_PRODUCTNAME}"
 ShowInstDetails show # This will always show the installation details.
 
 Function .onInit
@@ -105,11 +102,37 @@ Function .onInit
    SetErrorLevel 1
    Quit
    !insertmacro wails.checkArchitecture
+   ${GetDrives} "HDD" SelectDrive
+   ReadRegStr $0 HKCU "${UNINST_KEY}" "DisplayIcon"
+   StrCpy $1 $0 2
+   ${If} $1 != "C:"
+   ${AndIf} ${FileExists} "$0"
+       ${GetParent} "$0" $INSTDIR
+   ${EndIf}
+FunctionEnd
+
+Function SelectDrive
+    StrCpy $0 $9 2
+    StrCmp $0 "C:" skip
+    StrCpy $INSTDIR "$0\${INFO_PRODUCTNAME}"
+    Push "StopGetDrives"
+    Return
+    skip:
+    Push ""
 FunctionEnd
 
 !include "webview2.nsh"
 
 Function CheckEnvironment
+    StrCpy $0 $INSTDIR 2
+    StrCmp $0 "C:" invalidDrive
+    StrCpy $1 "$0\"
+    System::Call 'kernel32::GetDriveTypeW(w r1) i.r2'
+    StrCmp $2 3 validDrive
+    invalidDrive:
+    MessageBox MB_OK "请在 C 盘以外的本地固定磁盘选择个人专用目录。数据库和缓存将保存在安装目录下。"
+    Abort
+    validDrive:
     Call RequireWebView
     StrCpy $2 "$INSTDIR"
     Call CheckWritable
@@ -127,9 +150,9 @@ Function CheckEnvironment
         MessageBox MB_OK "安装需要 $5 KB，当前仅有 $4 KB。请释放空间或更换目录。"
         Abort
     ${EndIf}
-    StrCpy $2 "$APPDATA\Edict Local Studio"
+    StrCpy $2 "$INSTDIR\data"
     Call CheckWritable
-    MessageBox MB_OK "Windows x64 检查通过。WebView2 版本 $WebViewVersion。$\r$\n安装需要 $5 KB，可用 $4 KB。$\r$\n安装目录和数据目录可写。应用仅安装到当前用户。"
+    MessageBox MB_OK "Windows x64 检查通过。WebView2 版本 $WebViewVersion。$\r$\n安装需要 $5 KB，可用 $4 KB。$\r$\n数据和缓存目录：$INSTDIR\data$\r$\n首次启动将复制旧版数据库和加密配置，保留原件。"
 FunctionEnd
 
 Function CheckWritable

@@ -28,7 +28,7 @@ async function run(action:()=>Promise<string|void>){
    <button class="button secondary small" :disabled="!name" @click="run(()=>Desk.ImportProject(name))">导入项目副本</button>
   </div>
   <div>
-   <button class="button secondary small" @click="run(()=>Desk.PrepareData(false))">迁移到新目录</button>
+   <button class="button secondary small" @click="run(()=>Desk.PrepareData(false))">在安装目录创建并切换副本</button>
    <button class="button secondary small" @click="run(()=>Desk.PrepareData(true))">从完整备份恢复到新目录</button>
   </div>
   <span>业务备份含正文、路径和已入库的连线，不含模型密钥、项目源码及浏览器本地设置。切换目录后需重启，原库保留。</span>

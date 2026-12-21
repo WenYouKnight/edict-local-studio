@@ -38,6 +38,9 @@ public static class Wizard {
     public static void Click(IntPtr h) {
         if (!IsWindowEnabled(h) || !PostMessage(h, 0xF5, 0, 0)) throw new Exception("Cannot click button");
     }
+    public static void Confirm(IntPtr dialog) {
+        if (!PostMessage(dialog, 0x111, 1, 0)) throw new Exception("Cannot confirm environment check");
+    }
 }
 '@
 
@@ -79,7 +82,7 @@ function Invoke-Setup {
     $label = [Wizard]::Text([Wizard]::GetDlgItem($message, 65535))
     Write-Host $label
     if ($label -notmatch '(?s)WebView2 .+ KB') { throw 'Environment check failed' }
-    [Wizard]::Click([Wizard]::GetDlgItem($message, 1))
+    [Wizard]::Confirm($message)
     Wait-ForState 'Installer files' { Test-Path "$install\uninstall.exe" }
     Invoke-Next
     Invoke-Next

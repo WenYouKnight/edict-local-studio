@@ -39,7 +39,11 @@ public static class Wizard {
         if (!IsWindowEnabled(h) || !PostMessage(h, 0xF5, 0, 0)) throw new Exception("Cannot click button");
     }
     public static void Confirm(IntPtr dialog) {
-        if (!PostMessage(dialog, 0x111, 1, 0)) throw new Exception("Cannot confirm environment check");
+        var button = FindWindowEx(dialog, IntPtr.Zero, "Button", null);
+        if (button == IntPtr.Zero || FindWindowEx(dialog, button, "Button", null) != IntPtr.Zero)
+            throw new Exception("Expected a single confirmation button");
+        Console.WriteLine("Confirming: " + Text(button));
+        Click(button);
     }
 }
 '@
@@ -83,6 +87,7 @@ function Invoke-Setup {
     Write-Host $label
     if ($label -notmatch '(?s)WebView2 .+ KB') { throw 'Environment check failed' }
     [Wizard]::Confirm($message)
+    Wait-ForState 'Environment dialog closed' { [Wizard]::GetLastActivePopup($window) -ne $message }
     Wait-ForState 'Installer files' { Test-Path "$install\uninstall.exe" }
     Invoke-Next
     Invoke-Next

@@ -1,4 +1,3 @@
-using namespace System.Windows.Automation
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'Only run on a disposable GitHub-hosted runner'
@@ -8,7 +7,39 @@ $data = Join-Path $env:APPDATA 'Edict Local Studio'
 $db = Join-Path $data 'edict.db'
 $exe = Join-Path $install 'Edict_Local_Studio.exe'
 if ((Test-Path $install) -or (Test-Path $data)) { throw 'Expected a clean profile' }
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class Wizard {
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr parent, int id);
+    [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr owner);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, int msg, int w, int l);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int SendMessage(IntPtr hwnd, int msg, int w, StringBuilder l);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    public static IntPtr Child(IntPtr parent, string cls) {
+        if (parent == IntPtr.Zero) throw new Exception("Missing parent for " + cls);
+        IntPtr h = IntPtr.Zero;
+        while ((h = FindWindowEx(parent, h, cls, null)) != IntPtr.Zero) {
+            if (!IsWindowVisible(h)) continue;
+            if (cls == "Button" && (GetWindowLong(h, -16) & 15) != 3) continue;
+            return h;
+        }
+        throw new Exception("Missing visible " + cls);
+    }
+    public static string Text(IntPtr h) {
+        var s = new StringBuilder(1024);
+        SendMessage(h, 13, s.Capacity, s);
+        return s.ToString();
+    }
+    public static void Click(IntPtr h) {
+        if (!IsWindowEnabled(h) || !PostMessage(h, 0xF5, 0, 0)) throw new Exception("Cannot click button");
+    }
+}
+'@
 
 function Wait-ForState($description, [scriptblock]$check) {
     Write-Host $description
@@ -20,41 +51,35 @@ function Wait-ForState($description, [scriptblock]$check) {
     throw "Timed out waiting for $description"
 }
 
-function Find-Control($root, $property, $value) {
-    $condition = [PropertyCondition]::new($property, $value)
-    $root.FindFirst([TreeScope]::Descendants, $condition)
-}
-
 function Invoke-Next {
-    Wait-ForState 'Enabled wizard button' { $next.Current.IsEnabled }
-    $next.GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+    Wait-ForState 'Enabled wizard button' { [Wizard]::IsWindowEnabled($next) }
+    Write-Host ([Wizard]::Text($next))
+    [Wizard]::Click($next)
     Start-Sleep -Milliseconds 500
 }
 
 function Invoke-Setup {
     $setup = Start-Process "$PSScriptRoot\..\..\bin\Edict_Local_Studio-amd64-installer.exe" -PassThru
     Wait-ForState 'Welcome page' { $setup.Refresh(); $setup.MainWindowHandle -ne 0 }
-    $window = [AutomationElement]::FromHandle($setup.MainWindowHandle)
-    $next = Find-Control $window ([AutomationElement]::AutomationIdProperty) '1'
+    $window = $setup.MainWindowHandle
+    $next = [Wizard]::GetDlgItem($window, 1)
     Invoke-Next
-    $box = Find-Control $window ([AutomationElement]::ControlTypeProperty) ([ControlType]::CheckBox)
-    if (!$box -or $next.Current.IsEnabled) { throw 'License consent was not required' }
-    $box.GetCurrentPattern([TogglePattern]::Pattern).Toggle()
+    $box = [Wizard]::Child([Wizard]::Child($window, '#32770'), 'Button')
+    if ([Wizard]::IsWindowEnabled($next)) { throw 'License consent was not required' }
+    [Wizard]::Click($box)
     Invoke-Next
     Invoke-Next
-    $directory = Find-Control $window ([AutomationElement]::ControlTypeProperty) ([ControlType]::Edit)
-    if (!$directory -or $directory.GetCurrentPattern([ValuePattern]::Pattern).Current.Value -ne $install) {
+    $directory = [Wizard]::Child([Wizard]::Child($window, '#32770'), 'Edit')
+    if ([Wizard]::Text($directory) -ne $install) {
         throw 'Unexpected install destination'
     }
     Invoke-Next
-    $message = Find-Control $window ([AutomationElement]::ControlTypeProperty) ([ControlType]::Window)
-    if (!$message) { throw 'Missing environment check' }
-    $labels = $message.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition) |
-        ForEach-Object { $_.Current.Name }
-    Write-Host ($labels -join ' ')
-    if (($labels -join ' ') -notmatch '(?s)WebView2 .+ KB') { throw 'Environment check failed' }
-    $ok = Find-Control $message ([AutomationElement]::AutomationIdProperty) '1'
-    $ok.GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+    Wait-ForState 'Environment check' { [Wizard]::GetLastActivePopup($window) -ne $window }
+    $message = [Wizard]::GetLastActivePopup($window)
+    $label = [Wizard]::Text([Wizard]::GetDlgItem($message, 65535))
+    Write-Host $label
+    if ($label -notmatch '(?s)WebView2 .+ KB') { throw 'Environment check failed' }
+    [Wizard]::Click([Wizard]::GetDlgItem($message, 1))
     Wait-ForState 'Installer files' { Test-Path "$install\uninstall.exe" }
     Invoke-Next
     Invoke-Next

@@ -1,5 +1,11 @@
 # Edict Local Studio
 
+## [下载 Windows 安装包（x64，v0.6.2 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.2-preview/Edict_Local_Studio-amd64-installer.exe)
+
+点击上方文字直接下载，双击 `.exe` 按向导安装。当前安装包尚未签名，建议先用样例项目体验。
+
+[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.2-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.2-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
+
 Edict Local Studio 是面向个人开发者的本地 AI 研发工作台。项目从已确认的需求规格开始，再将任务按规格版本推进到实现与验收。
 
 ## 当前进度

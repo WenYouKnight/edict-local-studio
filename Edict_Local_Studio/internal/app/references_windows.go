@@ -48,35 +48,47 @@ func (s *Service) GitSummary(ctx context.Context, projectID, folderID string, re
 	if !s.consent(ctx, "Git · 单次读取", p.Name+" · "+dir, "读取仓库状态、分支、文本差异及最近五条提交摘要。仅用于本地查看。") {
 		return "", errors.New("已拒绝读取")
 	}
-	if !s.consent(ctx, "Git · 单次执行命令", git+" · "+dir, "执行 rev-parse、status、diff --stat、diff --patch 和 log。Git 可能使用工作树外的元数据和配置的过滤器，请仅授权可信仓库。") {
-		return "", errors.New("已拒绝命令")
-	}
 	verifyFolder := func() error {
 		current, e := s.flowProject(ctx, projectID)
 		if e != nil {
 			return e
 		}
+		found := false
 		for _, f := range current.Folders {
 			if f.ID == folderID && f.Revision == revision && f.Path == dir {
+				found = true
+			} else if rel, err := filepath.Rel(dir, f.Path); err == nil && filepath.IsLocal(rel) {
+				return errors.New("仓库包含单独关联的子目录，无法隔离 Git 读取，已停止")
+			}
+		}
+		if !found {
+			return errors.New("目录关联已变化，请刷新并重新授权")
+		}
+		for path := filepath.Join(dir, ".git"); ; path = filepath.Dir(path) {
+			info, err := os.Lstat(path)
+			if err != nil || !info.IsDir() || info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+				return errors.New("请关联独立的 Git 根目录，不支持外部元数据或目录链接")
+			}
+			if filepath.Dir(path) == path {
 				return nil
 			}
 		}
-		return errors.New("目录关联已变化，请刷新并重新授权")
 	}
 	if err = verifyFolder(); err != nil {
 		return "", err
 	}
-	if _, err = os.Stat(filepath.Join(dir, ".git")); err != nil {
-		return "", errors.New("请关联 Git 工作树根目录")
-	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
 	run := func(args ...string) (string, error) {
+		base := []string{"--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", "log.showSignature=false"}
+		command := append(base, args...)
+		if !s.consent(ctx, "Git · 单次执行命令", git+" · "+dir, "仅限可信仓库，Git 可能读取配置或调用过滤器。\n"+strings.Join(command, " ")) {
+			return "", errors.New("已拒绝命令")
+		}
 		if err := verifyFolder(); err != nil {
 			return "", err
 		}
-		base := []string{"--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-c", "log.showSignature=false"}
-		cmd := exec.CommandContext(ctx, git, append(base, args...)...)
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, git, command...)
 		cmd.Dir = dir
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 		for _, v := range os.Environ() {
@@ -84,7 +96,7 @@ func (s *Service) GitSummary(ctx context.Context, projectID, folderID string, re
 				cmd.Env = append(cmd.Env, v)
 			}
 		}
-		cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0", "GIT_NO_LAZY_FETCH=1")
+		cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0", "GIT_NO_LAZY_FETCH=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=NUL")
 		var out cappedOutput
 		cmd.Stdout = struct{ io.Writer }{&out}
 		if err := cmd.Run(); err != nil {
@@ -120,7 +132,7 @@ func (s *Service) GitSummary(ctx context.Context, projectID, folderID string, re
 			args[1] = "--patch"
 			patch, e := run(append(args, "--no-color")...)
 			if e != nil {
-				summary = append(summary, "文本差异不可用或超过 128 KiB，请在本地 Git 查看")
+				return "", e
 			} else {
 				summary = append(summary, patch)
 			}

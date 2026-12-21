@@ -10,6 +10,40 @@ import (
 	"github.com/WenYouKnight/edict-local-studio/internal/store"
 )
 
+func TestWorkspaceSelection(t *testing.T) {
+	s, err := NewService(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := t.Context()
+	root := t.TempDir()
+	child := filepath.Join(root, "sdk")
+	if err := os.Mkdir(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(child, "private.go")
+	if err := os.WriteFile(source, []byte("package sdk\nfunc restricted(){charge()}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(source, filepath.Join(root, "alias.go")); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.SaveProject(ctx, store.Project{Name: "目录隔离", Folders: []store.Folder{{Path: root}, {Path: child}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := p.Folders[0].ID + ":1"
+	allow := func(string) bool { return true }
+	result, err := s.analyzeFlow(ctx, p.ID, "restricted", []string{key}, nil, allow)
+	if err != nil || len(result.Steps) != 0 {
+		t.Fatalf("未选子目录内容泄漏 %v %v", result, err)
+	}
+	if _, err := s.analyzeFlow(ctx, p.ID, "restricted", []string{p.Folders[0].ID + ":2"}, nil, allow); err == nil {
+		t.Fatal("接受错误目录修订")
+	}
+}
+
 func TestFlowResumesOnlyReturningBranches(t *testing.T) {
 	s, err := NewService(t.TempDir())
 	if err != nil {

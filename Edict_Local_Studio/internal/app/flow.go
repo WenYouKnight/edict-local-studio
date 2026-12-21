@@ -110,6 +110,10 @@ func (s *Service) analyzeFlow(ctx context.Context, projectID, entry string, sele
 	}
 	a := analysis{result: &r, files: token.NewFileSet(), functions: map[string][]function{}, entry: entry}
 	for _, f := range approved {
+		current, err := s.flowProject(ctx, projectID)
+		if err != nil || !slices.Equal(current.Folders, p.Folders) {
+			return FlowResult{}, errors.New("授权期间目录已变更，请重新选择")
+		}
 		a.scan(ctx, f, p.Folders, skip)
 	}
 	if ctx.Err() != nil {
@@ -246,6 +250,10 @@ func (a *analysis) scan(ctx context.Context, f store.Folder, all []store.Folder,
 			return nil
 		}
 		defer file.Close()
+		if !workspaceFile(file, abs) {
+			warn("已跳过多硬链接或无法确认位置的文件")
+			return nil
+		}
 		src, e := io.ReadAll(io.LimitReader(file, (1<<20)+1))
 		a.bytes += len(src)
 		if e != nil || len(src) > 1<<20 {

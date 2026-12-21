@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Edict Local Studio
+Comment=Windows local AI development workspace
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/edict_local_studio.exe %u
+Terminal=false
+Type=Application
+Icon=edict_local_studio.exe
+Categories=Utility;
+StartupWMClass=edict_local_studio.exe
+
+ 

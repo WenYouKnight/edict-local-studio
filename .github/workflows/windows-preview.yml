@@ -1,0 +1,50 @@
+name: Windows preview
+on:
+  push:
+    branches: [codex/windows-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: Edict_Local_Studio/go.mod
+          cache-dependency-path: Edict_Local_Studio/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Edict_Local_Studio/frontend/package-lock.json
+      - name: Verify local workflows
+        working-directory: Edict_Local_Studio
+        run: go test -count=1 -v ./internal/...
+      - name: Build Windows x64 installer
+        shell: pwsh
+        run: |
+          $env:PATH += ";$([Environment]::GetFolderPath('ProgramFilesX86'))\NSIS"
+          if (!(Get-Command makensis.exe -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { throw 'NSIS installation failed' }
+          }
+          ./Edict_Local_Studio/build/windows/package.ps1
+      - name: Check installer identity, checksum and mandatory consent
+        shell: pwsh
+        run: ./Edict_Local_Studio/build/windows/verify-installer.ps1
+      - name: Verify interactive setup, reinstall and data retention
+        shell: powershell
+        timeout-minutes: 5
+        run: ./Edict_Local_Studio/build/windows/verify-lifecycle.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Edict-Local-Studio-windows-x64
+          path: |
+            Edict_Local_Studio/bin/*-installer.exe
+            Edict_Local_Studio/bin/*-installer.exe.sha256
+          if-no-files-found: error

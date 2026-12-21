@@ -1,10 +1,10 @@
 # Edict Local Studio
 
-## [下载 Windows 安装包（x64，v0.6.3 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.3-preview/Edict_Local_Studio-amd64-installer.exe)
+## [下载 Windows 安装包（x64，v0.6.4 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.4-preview/Edict_Local_Studio-amd64-installer.exe)
 
 点击上方文字直接下载，双击 `.exe` 按向导安装。当前安装包尚未签名，建议先用样例项目体验。
 
-[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.3-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.3-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
+[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.4-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.4-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
 
 Edict Local Studio 是面向个人开发者的本地 AI 研发工作台。项目从已确认的需求规格开始，再将任务按规格版本推进到实现与验收。
 
@@ -12,7 +12,7 @@ Edict Local Studio 是面向个人开发者的本地 AI 研发工作台。项目
 
 当前代码提供 Windows 桌面应用原型，包含本地项目管理（目标、说明、技术栈、约束、代码目录、编辑、归档和恢复）、多种 Markdown 文档模板、需求规格草稿与不可覆盖的版本确认、历史版本恢复为新修订及导出、任务规格绑定与重新绑定历史、任务看板、工作记录和周报。规格确认会检查目标与背景、范围与约束、预期行为和验收标准均有实际内容。任务状态变化会生成去重的里程碑记录。周报可按本地日期范围和项目生成、编辑、查看来源并导出 Markdown。
 
-当前为 Windows x64 v0.6.3 预览版。仓库尚未发布稳定版。文本子任务支持依赖交接与并行处理。Codex 自动修改代码、自动执行测试和代码工作区调度尚未开放。
+当前为 Windows x64 v0.6.4 预览版。仓库尚未发布稳定版。文本子任务支持依赖交接与并行处理。Codex 自动修改代码、自动执行测试和代码工作区调度尚未开放。
 
 ## AI 协作与授权
 

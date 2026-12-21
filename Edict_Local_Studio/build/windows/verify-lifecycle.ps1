@@ -38,6 +38,8 @@ public static class Wizard {
     public static void Click(IntPtr h) {
         if (!IsWindowEnabled(h) || !PostMessage(h, 0xF5, 0, 0)) throw new Exception("Cannot click button");
     }
+    [DllImport("user32.dll", EntryPoint="PostMessageW")]
+    public static extern bool PostCommand(IntPtr hwnd, int msg, int w, IntPtr control);
     public static void Confirm(IntPtr dialog) {
         var button = FindWindowEx(dialog, IntPtr.Zero, "Button", null);
         if (button == IntPtr.Zero || FindWindowEx(dialog, button, "Button", null) != IntPtr.Zero)
@@ -95,7 +97,8 @@ function Invoke-Setup {
         $caption = [Wizard]::Text($next)
         Write-Host "Remaining page: $caption"
         if ($caption -eq '&Finish' -and [Wizard]::GetLastActivePopup($window) -eq $window) {
-            Invoke-Next
+            if (![Wizard]::PostCommand($window, 0x111, 1, $next)) { throw 'Finish command failed' }
+            if (!$setup.WaitForExit(3000)) { $setup.CloseMainWindow() | Out-Null }
         }
         if (!$setup.WaitForExit(30000)) {
             $popup = [Wizard]::GetLastActivePopup($window)

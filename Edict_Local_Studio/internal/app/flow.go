@@ -197,6 +197,17 @@ func (a *analysis) scan(ctx context.Context, f store.Folder, all []store.Folder,
 		return
 	}
 	defer root.Close()
+	dir, err := root.Open(".")
+	if err != nil {
+		warn("无法核对目录位置")
+		return
+	}
+	base := workspacePath(dir)
+	dir.Close()
+	if base == "" {
+		warn("无法核对目录位置")
+		return
+	}
 	modules := map[string]string{}
 	err = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
@@ -250,7 +261,7 @@ func (a *analysis) scan(ctx context.Context, f store.Folder, all []store.Folder,
 			return nil
 		}
 		defer file.Close()
-		if !workspaceFile(file, abs) {
+		if !workspaceFile(file, filepath.Join(base, path)) {
 			warn("已跳过多硬链接或无法确认位置的文件")
 			return nil
 		}

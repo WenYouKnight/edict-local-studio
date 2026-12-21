@@ -67,8 +67,9 @@ function Invoke-Next {
     Start-Sleep -Milliseconds 500
 }
 
-function Invoke-Setup {
-    $setup = Start-Process "$PSScriptRoot\..\..\bin\Edict_Local_Studio-amd64-installer.exe" -PassThru
+function Invoke-Setup($bin, $version) {
+    Write-Host "Installing $version"
+    $setup = Start-Process "$bin\Edict_Local_Studio-amd64-installer.exe" -PassThru
     Wait-ForState 'Welcome page' { $setup.Refresh(); $setup.MainWindowHandle -ne 0 }
     $window = $setup.MainWindowHandle
     $next = [Wizard]::GetDlgItem($window, 1)
@@ -109,21 +110,36 @@ function Invoke-Setup {
     foreach ($file in @($exe, "$install\Edict-agreement.txt", "$install\Edict-third-party.txt")) {
         if (!(Test-Path $file)) { throw "Missing $file" }
     }
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WenYouKnightEdict Local Studio'
+    if ((Get-ItemPropertyValue $key DisplayVersion) -ne $version) { throw 'Wrong registered version' }
+    if ((Get-FileHash $exe).Hash -ne (Get-FileHash "$bin\Edict_Local_Studio.exe").Hash) {
+        throw 'Installed executable differs from build'
+    }
 }
 
-Invoke-Setup
-$app = Start-Process $exe -PassThru
-Wait-ForState 'First launch and database creation' {
-    $app.Refresh()
-    $app.MainWindowTitle -eq 'Edict Local Studio' -and (Test-Path $db)
+function Test-Launch {
+    $app = Start-Process $exe -PassThru
+    Wait-ForState 'Application window and database' {
+        $app.Refresh()
+        $app.MainWindowTitle -eq 'Edict Local Studio' -and (Test-Path $db)
+    }
+    if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode) { throw 'App close failed' }
 }
-if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode) { throw 'App close failed' }
+$current = "$PSScriptRoot\..\..\bin"
+$version = [version](Get-Item "$current\Edict_Local_Studio-amd64-installer.exe").VersionInfo.ProductVersion
+if ($version -le [version]'0.6.1') { throw 'Expected an upgrade from 0.6.1' }
+Invoke-Setup "$env:GITHUB_WORKSPACE\baseline\Edict_Local_Studio\bin" '0.6.1'
+Test-Launch
 $hash = (Get-FileHash $db).Hash
-Invoke-Setup
+Invoke-Setup $current $version.ToString()
+if ((Get-FileHash $db).Hash -ne $hash) { throw 'Database changed during upgrade' }
+Test-Launch
+$hash = (Get-FileHash $db).Hash
+Invoke-Setup $current $version.ToString()
 if ((Get-FileHash $db).Hash -ne $hash) { throw 'Database changed during reinstall' }
 $uninstall = Start-Process "$install\uninstall.exe" -ArgumentList '/S' -Wait -PassThru
 if ($uninstall.ExitCode -or (Test-Path $exe) -or (Test-Path "$install\uninstall.exe")) {
     throw 'Uninstall failed'
 }
 if ((Get-FileHash $db).Hash -ne $hash) { throw 'Database changed during uninstall' }
-Write-Host 'Interactive setup, launch, same-version reinstall and uninstall passed'
+Write-Host "Setup, 0.6.1 to $version upgrade, relaunch, reinstall and uninstall passed"

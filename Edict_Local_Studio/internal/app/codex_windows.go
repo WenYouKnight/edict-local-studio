@@ -65,7 +65,7 @@ func (s *Service) probeServer(ctx context.Context, path, version string) (string
 		return errors.New("App Server 已停止或超时，请检查版本和登录状态")
 	}
 	var init struct{ UserAgent string }
-	if err = call(1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.1"}}, &init); err != nil {
+	if err = call(1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.2"}}, &init); err != nil {
 		return "", err
 	}
 	if init.UserAgent == "" {

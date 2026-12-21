@@ -13,6 +13,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ded7297288c838155de29f93faf23b119558e799
+          path: baseline
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version-file: Edict_Local_Studio/go.mod
@@ -37,7 +42,12 @@ jobs:
       - name: Check installer identity, checksum and mandatory consent
         shell: pwsh
         run: ./Edict_Local_Studio/build/windows/verify-installer.ps1
-      - name: Verify interactive setup, reinstall and data retention
+      - name: Build and verify the previously tested 0.6.1 baseline
+        shell: pwsh
+        run: |
+          ./baseline/Edict_Local_Studio/build/windows/package.ps1
+          & "$env:GITHUB_WORKSPACE/baseline/Edict_Local_Studio/build/windows/verify-installer.ps1"
+      - name: Verify interactive setup, upgrade, reinstall and data retention
         shell: powershell
         timeout-minutes: 5
         run: ./Edict_Local_Studio/build/windows/verify-lifecycle.ps1

@@ -43,6 +43,10 @@ export function AskModel(m: $models.Model, taskID: string, expected: string, ste
     return $Call.ByID(1731427762, m, taskID, expected, step, prompt);
 }
 
+export function CCSwitchStatus(): $CancellablePromise<string> {
+    return $Call.ByID(1286072676);
+}
+
 export function CheckCodex(): $CancellablePromise<string> {
     return $Call.ByID(2897615075);
 }
@@ -305,6 +309,10 @@ export function Roles(): $CancellablePromise<store$0.Role[]> {
     return $Call.ByID(3253187629).then(($result: any) => {
         return $$createType25($result);
     });
+}
+
+export function RunCodex(prompt: string): $CancellablePromise<string> {
+    return $Call.ByID(1545911760, prompt);
 }
 
 export function RunJob(r: store$0.JobRef, name: string, m: $models.Model, preview: string): $CancellablePromise<void> {

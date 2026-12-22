@@ -106,15 +106,16 @@ async function saveDraft(){
 }
 </script>
 <template>
- <div class="page-heading"><div><h1>AI 协作</h1><p>只发送预览文本。输出由你审核，不授予读写项目或运行命令的权限。</p></div></div>
+ <details>
+ <summary>高级设置与分工</summary>
  <div v-if="status" class="notice" role="status">{{status}}</div>
  <button v-if="running" class="button primary" @click="Desk.StopModel(running)">停止 {{running}} 请求</button>
  <fieldset class="agents" :disabled="busy">
   <aside class="report-editor">
    <strong>Codex App Server</strong><small style="overflow-wrap:anywhere">{{codex||'尚未定位到 Codex CLI'}}</small>
-   <small>当前只检测连接。无法逐次审批读写和命令时停止执行，请手动实现并补录验证证据。</small>
+   <small>快速执行使用当前 Codex 配置，无需先检测或添加 API。</small>
    <button class="button secondary" @click="perform(checkCodex)">重新检测并检查登录</button>
-   <details :open="!models.length"><summary>API 连接</summary>
+   <details><summary>其他 API 连接</summary>
     <label>服务商<select v-model="config.provider" @change="key='';config.endpoint=urls[config.provider];config.name=''"><option v-for="(_,p) in urls" :key="p">{{p}}</option></select></label>
     <label>完整接口地址<input v-model.trim="config.endpoint" :readonly="config.provider!=='兼容服务'" placeholder="https://…/chat/completions"></label>
     <label>模型名称<input v-model.trim="config.name"></label>
@@ -165,6 +166,7 @@ async function saveDraft(){
    </template>
   </section>
  </fieldset>
+ </details>
 </template>
 <style scoped>
 .agents{display:grid;grid-template-columns:30% 1fr;gap:16px;padding:0;border:none;align-items:start;font-size:13px;overflow-wrap:anywhere}

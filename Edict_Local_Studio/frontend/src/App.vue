@@ -9,6 +9,7 @@ import TaskDetails from './TaskDetails.vue'
 import DispatchDocument from './DispatchDocument.vue'
 import Tickets from './Tickets.vue'
 import Agents from './Agents.vue'
+import QuickRun from './QuickRun.vue'
 import DataSettings from './DataSettings.vue'
 import TaskReferences from './TaskReferences.vue'
 const codex=ref('')
@@ -565,6 +566,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
         <div v-if="errorMessage" class="notice error-notice">{{ errorMessage }}</div>
         <div v-if="successMessage" class="notice success-notice">{{ successMessage }}</div>
 
+        <QuickRun v-if="['overview','board','agents'].includes(page)" :key="selectedProject?.id" :project-id="selectedProject?.id" @saved="receiveDocument" />
         <template v-if="page === 'overview'">
           <div class="page-heading"><div><div class="eyebrow">你的个人研发空间</div><h1>早上好，今天继续推进一点点。</h1><p>把想法变成清晰的需求，再按确认过的文档逐步交付。</p></div><button class="button primary" @click="startNewProject"><span>＋</span> 新建项目</button></div>
           <div class="summary-grid">

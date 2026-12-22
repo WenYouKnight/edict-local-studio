@@ -9,19 +9,15 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+	"time"
 )
 
-// probeServer negotiates only metadata. The installed protocol's readOnly policy
-// cannot mediate each read, so the client never requests thread/start or turn/start.
-func (s *Service) probeServer(ctx context.Context, path, version string) (string, error) {
-	dir, err := os.MkdirTemp(s.configDir, "codex-probe-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(dir)
-	if !s.consent(ctx, "Codex App Server · 单次连接", path+" · "+dir, "启动 app-server --stdio，查询登录状态和可用模型，可能连接账户服务。不会提交项目或创建执行任务。") {
-		return "", errors.New("未授权连接")
-	}
+type codexClient struct {
+	send *json.Encoder
+	scan *bufio.Scanner
+}
+
+func withCodex(ctx context.Context, path, dir string, run func(codexClient) (string, error)) (string, error) {
 	cmd := exec.CommandContext(ctx, path, "app-server", "--stdio")
 	cmd.Dir = dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
@@ -40,32 +36,9 @@ func (s *Service) probeServer(ctx context.Context, path, version string) (string
 	send := json.NewEncoder(in)
 	scan := bufio.NewScanner(out)
 	scan.Buffer(make([]byte, 4096), 4<<20)
-	call := func(id int, method string, params any, dst any) error {
-		if err := send.Encode(map[string]any{"id": id, "method": method, "params": params}); err != nil {
-			return err
-		}
-		for scan.Scan() {
-			var msg struct {
-				ID     *int
-				Method string
-				Result json.RawMessage
-				Error  json.RawMessage
-			}
-			if json.Unmarshal(scan.Bytes(), &msg) != nil {
-				return errors.New("App Server 响应格式不兼容")
-			}
-			if msg.ID == nil {
-				continue
-			}
-			if msg.Method != "" || *msg.ID != id || len(msg.Error) > 0 || json.Unmarshal(msg.Result, dst) != nil {
-				return errors.New("App Server 检测未通过，已停止于 " + method)
-			}
-			return nil
-		}
-		return errors.New("App Server 已停止或超时，请检查版本和登录状态")
-	}
+	c := codexClient{send, scan}
 	var init struct{ UserAgent string }
-	if err = call(1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.5"}}, &init); err != nil {
+	if err = c.call(1, "initialize", map[string]any{"capabilities": map[string]bool{"experimentalApi": true}, "clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.6"}}, &init); err != nil {
 		return "", err
 	}
 	if init.UserAgent == "" {
@@ -74,20 +47,179 @@ func (s *Service) probeServer(ctx context.Context, path, version string) (string
 	if err = send.Encode(map[string]string{"method": "initialized"}); err != nil {
 		return "", err
 	}
-	var account struct{ Account *struct{ Type string } }
-	if err = call(2, "account/read", map[string]bool{"refreshToken": false}, &account); err != nil {
+	return run(c)
+}
+
+func (c codexClient) call(id int, method string, params any, dst any) error {
+	if err := c.send.Encode(map[string]any{"id": id, "method": method, "params": params}); err != nil {
+		return err
+	}
+	for c.scan.Scan() {
+		var msg struct {
+			ID     *int
+			Method string
+			Result json.RawMessage
+			Error  json.RawMessage
+		}
+		if json.Unmarshal(c.scan.Bytes(), &msg) != nil {
+			return errors.New("App Server 响应格式不兼容")
+		}
+		if msg.ID == nil {
+			continue
+		}
+		if len(msg.Error) > 0 {
+			var detail struct{ Message string }
+			if json.Unmarshal(msg.Error, &detail) == nil && detail.Message != "" {
+				return errors.New("Codex " + method + " · " + detail.Message)
+			}
+			return errors.New("Codex 请求失败 " + method)
+		}
+		if msg.Method != "" || *msg.ID != id || json.Unmarshal(msg.Result, dst) != nil {
+			return errors.New("Codex 返回了不兼容的响应 " + method)
+		}
+		return nil
+	}
+	return errors.New("App Server 已停止或超时，请检查版本和登录状态")
+}
+
+func (s *Service) probeServer(ctx context.Context, path, version string) (string, error) {
+	dir, err := os.MkdirTemp(s.configDir, "codex-probe-*")
+	if err != nil {
 		return "", err
 	}
-	if account.Account == nil {
-		return version + " · 未登录，请在终端执行 codex login 后重试", nil
+	defer os.Remove(dir)
+	if !s.consent(ctx, "Codex App Server · 单次连接", path+" · "+dir, "启动 app-server --stdio，查询登录状态和可用模型，可能连接账户服务。不会提交项目或创建执行任务。") {
+		return "", errors.New("未授权连接")
 	}
-	var models struct{ Data []struct{ ID string } }
-	if err = call(3, "model/list", map[string]int{"limit": 20}, &models); err != nil {
+	return withCodex(ctx, path, dir, func(c codexClient) (string, error) {
+		var account struct{ Account *struct{ Type string } }
+		if err = c.call(2, "account/read", map[string]bool{"refreshToken": false}, &account); err != nil {
+			return "", err
+		}
+		if account.Account == nil {
+			return version + " · 已连接，未返回账户信息。可直接尝试执行。", nil
+		}
+		var models struct{ Data []struct{ ID string } }
+		if err = c.call(3, "model/list", map[string]int{"limit": 20}, &models); err != nil {
+			return "", err
+		}
+		names := []string{}
+		for _, m := range models.Data {
+			names = append(names, m.ID)
+		}
+		return version + " · App Server 已连接 · " + account.Account.Type + " · 可用模型：" + strings.Join(names, "、") + "。未提交任务。", nil
+	})
+}
+
+func (c codexClient) thread() (string, error) {
+	var r struct {
+		Thread               struct{ ID string }
+		IsolatedDynamicTools bool
+	}
+	err := c.call(2, "thread/start", map[string]any{
+		"ephemeral": true, "isolatedDynamicTools": true, "dynamicTools": []any{}, "environments": []any{},
+		"sandbox": "read-only", "approvalPolicy": "never",
+		"baseInstructions":      "你是研发工作台的文本助手。根据用户明确提供的信息回答，缺失的信息标记为待确认。",
+		"developerInstructions": "仅根据输入完成文本任务。涉及开发实现时先输出需求规格草稿，列明验收条件和待确认事项。不得声称已读项目、修改文件或运行测试。",
+	}, &r)
+	if err != nil {
 		return "", err
 	}
-	names := []string{}
-	for _, m := range models.Data {
-		names = append(names, m.ID)
+	if !r.IsolatedDynamicTools || r.Thread.ID == "" {
+		return "", errors.New("此版本未确认工具隔离，未发送指令")
 	}
-	return version + " · App Server 已连接 · " + account.Account.Type + " · 可用模型：" + strings.Join(names, "、") + "。当前适配器无法逐次拦截读取和命令，已断开，未提交任务。", nil
+	return r.Thread.ID, nil
+}
+
+func (c codexClient) turn(thread, prompt string) (string, error) {
+	var start struct{ Turn struct{ ID string } }
+	err := c.call(3, "turn/start", map[string]any{"threadId": thread, "input": []any{map[string]string{"type": "text", "text": prompt}}}, &start)
+	if err != nil {
+		return "", err
+	}
+	if start.Turn.ID == "" {
+		return "", errors.New("Codex 未接受指令")
+	}
+	var answer string
+	for c.scan.Scan() {
+		var event struct {
+			ID     json.RawMessage
+			Method string
+			Params struct {
+				ThreadID, TurnID string
+				Item             struct{ Type, Text, Phase string }
+				Turn             struct {
+					ID, Status string
+					Error      *struct{ Message string }
+				}
+			}
+		}
+		if json.Unmarshal(c.scan.Bytes(), &event) != nil || len(event.ID) > 0 {
+			return "", errors.New("收到额外请求或不兼容的消息，已停止")
+		}
+		p := event.Params
+		if p.ThreadID != thread {
+			continue
+		}
+		switch event.Method {
+		case "item/completed":
+			if p.TurnID == start.Turn.ID && p.Item.Type == "agentMessage" && (p.Item.Phase == "" || p.Item.Phase == "final_answer") {
+				answer = strings.TrimSpace(p.Item.Text)
+			}
+		case "turn/completed":
+			if p.Turn.ID != start.Turn.ID {
+				continue
+			}
+			if p.Turn.Status == "completed" && answer != "" {
+				return answer, nil
+			}
+			if p.Turn.Error != nil {
+				return "", errors.New("Codex 执行失败：" + p.Turn.Error.Message)
+			}
+			return "", errors.New("Codex 未完成或没有返回正文，请重试")
+		}
+	}
+	return "", errors.New("Codex 连接已中断，未收到完整结果")
+}
+
+func (s *Service) RunCodex(ctx context.Context, prompt string) (string, error) {
+	if strings.TrimSpace(prompt) == "" || len(prompt) > 256<<10 {
+		return "", errors.New("请输入 256 KiB 以内的指令")
+	}
+	path := findCodex()
+	if path == "" {
+		return "", errors.New("未找到本机 Codex，请安装桌面版后重试")
+	}
+	notice := "沿用 CC Switch 为本机 Codex 设置的当前服务。"
+	switch s.CCSwitchStatus() {
+	case "install":
+		notice = "未检测到 CC Switch，建议先安装并配置 Codex 模型。允许本次直接使用本机 Codex 默认配置吗？"
+	case "configure":
+		notice = "请先在 CC Switch 的 Codex 页启用供应商并配置模型。允许本次直接使用本机 Codex 默认配置吗？"
+	}
+	if !s.consent(ctx, "交给 Codex 执行", path, notice+"\n将输入内容发送给当前模型，可能消耗额度。只处理文本，禁止工具和项目访问。") {
+		return "", errors.New("已取消发送")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	if _, busy := s.running.LoadOrStore("Codex", cancel); busy {
+		return "", errors.New("已有 Codex 任务运行中")
+	}
+	defer s.running.Delete("Codex")
+	dir, err := os.MkdirTemp(s.configDir, "codex-text-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	result, err := withCodex(ctx, path, dir, func(c codexClient) (string, error) {
+		id, err := c.thread()
+		if err != nil {
+			return "", err
+		}
+		return c.turn(id, prompt)
+	})
+	if ctx.Err() != nil {
+		return "", errors.New("执行已停止或超时，可重试")
+	}
+	return result, err
 }

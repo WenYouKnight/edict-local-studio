@@ -5,7 +5,7 @@ import type {Model} from '../bindings/github.com/WenYouKnight/edict-local-studio
 import type {Project,Document} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
 const props=defineProps<{project:Project,title:string,description:string,outline:string}>()
 const emit=defineEmits<{close:[],saved:[doc:Document],configure:[]}>()
-const models=ref<Model[]>([]),index=ref(0),busy=ref(false),error=ref(''),ready=ref(false)
+const models=ref<Model[]>([]),index=ref(-1),busy=ref(false),error=ref(''),ready=ref(false)
 const name=ref(props.title || props.project.name+' · 需求规格')
 const prompt=ref(['请作为产品经理，按下列章节补写已有项目的需求规格。仅依据提供的资料，未核实的行为单列为[待决策]，不得声称已检查源码。',props.outline,
  props.project.name,props.project.goal,props.project.description,props.project.techStack,props.project.constraints,props.title,props.description].filter(Boolean).join('\n'))
@@ -18,7 +18,7 @@ function stop(){
 }
 let active=true
 async function reloadModels(){
- try{models.value=await Desk.Models();index.value=0}
+ try{models.value=await Desk.Models();index.value=-1}
  catch(e){error.value=String(e)}
  finally{ready.value=true}
 }
@@ -31,10 +31,10 @@ async function submit(){
  error.value=''
  try{
   if(!editing.value){
-   if(!models.value[index.value])throw Error('请选择文本模型或手写草稿')
+   if(index.value>=0&&!models.value[index.value])throw Error('请选择文本模型或手写草稿')
    const step={version:0,role:'产品经理',goal:'补写需求规格',stage:'文本建议',dependency:0}
    requesting.value=true
-   pending=Desk.AskModel(models.value[index.value],'','',step,prompt.value)
+   pending=index.value<0?Desk.RunCodex(prompt.value):Desk.AskModel(models.value[index.value],'','',step,prompt.value)
    const result=await pending
    if(!pending||!active)return
    requesting.value=false
@@ -57,7 +57,7 @@ async function submit(){
    <div class="modal-header"><h2>派发需求文档 · 产品经理</h2><button type="button" class="close-button" :disabled="busy" @click="emit('close')">×</button></div>
    <fieldset :disabled="busy">
     <label>文档标题<input v-model.trim="name" required></label>
-    <label v-if="models.length && !editing">执行模型<select v-model="index"><option v-for="(m,i) in models" :key="m.provider" :value="i">{{m.provider}} · {{m.name}}</option></select></label>
+    <label v-if="models.length && !editing">执行模型<select v-model="index"><option :value="-1">跟随 Codex</option><option v-for="(m,i) in models" :key="m.provider" :value="i">{{m.provider}} · {{m.name}}</option></select></label>
     <label v-if="!editing">发送预览 · 未读取项目文件<textarea rows="10" v-model.trim="prompt" required></textarea></label>
     <label v-else>待保存正文<textarea rows="10" v-model="body"></textarea></label>
    </fieldset>
@@ -65,8 +65,8 @@ async function submit(){
    <div class="modal-actions">
     <button v-if="!busy && !editing" type="button" class="button secondary" @click="editing=true;body=outline;error=''">手写草稿</button>
     <button v-if="requesting" type="button" class="button secondary" @click="stop">停止请求</button>
-    <button v-else-if="ready && !models.length && !editing" type="button" class="button primary" @click="emit('configure')">配置文本模型</button>
-    <button v-else class="button primary" :disabled="busy||!ready">{{editing?'保存草稿':'授权派发并保存草稿'}}</button>
+    <button v-if="error && !busy && !editing" type="button" class="text-button" @click="emit('configure')">其他服务</button>
+    <button v-if="!requesting" class="button primary" :disabled="busy||!ready">{{editing?'保存草稿':'授权派发并保存草稿'}}</button>
    </div>
   </form>
  </div>

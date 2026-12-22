@@ -1,10 +1,10 @@
 # Edict Local Studio
 
-## [下载 Windows 安装包（x64，v0.6.6 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.6-preview/Edict_Local_Studio-amd64-installer.exe)
+## [下载 Windows 安装包（x64，v0.6.7 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.7-preview/Edict_Local_Studio-amd64-installer.exe)
 
 点击上方文字直接下载，双击 `.exe` 按向导安装。当前安装包尚未签名，建议先用样例项目体验。
 
-[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.6-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.6-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
+[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.7-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.7-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
 
 Edict Local Studio 是面向个人开发者的本地 AI 研发工作台。项目从已确认的需求规格开始，再将任务按规格版本推进到实现与验收。
 
@@ -12,13 +12,17 @@ Edict Local Studio 是面向个人开发者的本地 AI 研发工作台。项目
 
 当前代码提供 Windows 桌面应用原型，包含本地项目管理（目标、说明、技术栈、约束、代码目录、编辑、归档和恢复）、多种 Markdown 文档模板、需求规格草稿与不可覆盖的版本确认、历史版本恢复为新修订及导出、任务规格绑定与重新绑定历史、任务看板、工作记录和周报。规格确认会检查目标与背景、范围与约束、预期行为和验收标准均有实际内容。任务状态变化会生成去重的里程碑记录。周报可按本地日期范围和项目生成、编辑、查看来源并导出 Markdown。
 
-当前为 Windows x64 v0.6.6 预览版。在首页输入一句话并点击「执行」，授权后由本机 Codex 处理文本。工作台自动识别 CC Switch，沿用它为 Codex 设置的服务，无需重复填写 API Key。开发需求可先保存为草稿。文本子任务支持依赖交接与并行处理。Codex 自动修改代码、自动执行测试和代码工作区调度尚未开放。
+当前为 Windows x64 v0.6.7 预览版。在首页输入一句话并点击「执行」，授权后由本机 Codex 处理文本。工作台自动识别 CC Switch，沿用它为 Codex 设置的服务，无需重复填写 API Key。开发需求可先保存为草稿。文本子任务支持依赖交接与并行处理。
 
 ## AI 协作与授权
 
 关联任务的模型答复中，独立一行的 `[待决策] 问题内容` 会阻塞任务，并将风险记入工作记录。未决产物不会传给下游。请在任务详情核对问题，涉及需求变更时先确认新规格并重新绑定，再开工。
 
-启动时检索本机 codex.exe。在「AI 协作」中确认版本检测和 App Server 连接后，工作台通过 stdio 查询登录状态和模型列表。当前适配器无法保证每次读取与命令均可拦截，检测后断开，不启动项目执行会话。
+选择项目，确认需求和改动范围后点「开始开发」。也可在「进行中」的任务上点「编码并测试」。选择本次可写目录，按需补充一句话，确认一次授权。工作台把任务、确认文档及所选目录内的源码发送到本机 Codex 当前配置的服务。请先备份，避免选择含凭据或不允许外发的源码目录。
+
+工作台只向已有目录新增或修改支持的源码文件，跳过隐藏项、单独关联的子目录及常见依赖和构建目录。编码输入合计上限 512 KiB，超过时请关联更小的目录。停止或测试失败不会撤销已写入的文件，请查看时间线和 Git 差异。
+
+「仅测试」无需调用模型。自动测试需要本机 Go 工具链，使用临时副本，在没有宿主目录映射的 WASI 环境下运行纯 Go 测试。首版适用于含 go.mod、只依赖标准库和同模块源码的小型项目，无法验证依赖原生平台或外部服务的行为。其他语言可编码后手动验证。自动结果不会直接通过验收。
 
 文本任务可配置 OpenAI、DeepSeek 或兼容的 HTTPS Chat Completions 接口。连接测试需要单次确认，成功后使用当前 Windows 用户的 DPAPI 加密保存。每个服务商保留一份配置。选择角色和任务，检查发送预览后再授权。模型回复会记入所选任务的时间线，可另存为草稿。模型无法直接确认文档、修改项目或通过验收。停止请求不能撤回已经发出的文本。
 

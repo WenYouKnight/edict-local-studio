@@ -315,6 +315,10 @@ export function RunCodex(prompt: string): $CancellablePromise<string> {
     return $Call.ByID(1545911760, prompt);
 }
 
+export function RunDevelopment(id: string, expected: string, folderKey: string, goal: string, testOnly: boolean): $CancellablePromise<string> {
+    return $Call.ByID(2959765102, id, expected, folderKey, goal, testOnly);
+}
+
 export function RunJob(r: store$0.JobRef, name: string, m: $models.Model, preview: string): $CancellablePromise<void> {
     return $Call.ByID(2811437960, r, name, m, preview);
 }

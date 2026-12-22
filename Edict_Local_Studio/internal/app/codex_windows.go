@@ -38,7 +38,7 @@ func withCodex(ctx context.Context, path, dir string, run func(codexClient) (str
 	scan.Buffer(make([]byte, 4096), 4<<20)
 	c := codexClient{send, scan}
 	var init struct{ UserAgent string }
-	if err = c.call(1, "initialize", map[string]any{"capabilities": map[string]bool{"experimentalApi": true}, "clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.6"}}, &init); err != nil {
+	if err = c.call(1, "initialize", map[string]any{"capabilities": map[string]bool{"experimentalApi": true}, "clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.7"}}, &init); err != nil {
 		return "", err
 	}
 	if init.UserAgent == "" {
@@ -112,6 +112,10 @@ func (s *Service) probeServer(ctx context.Context, path, version string) (string
 }
 
 func (c codexClient) thread() (string, error) {
+	return c.startThread("仅根据输入完成文本任务。涉及开发实现时先输出需求规格草稿，列明验收条件和待确认事项。不得声称已读项目、修改文件或运行测试。")
+}
+
+func (c codexClient) startThread(instructions string) (string, error) {
 	var r struct {
 		Thread               struct{ ID string }
 		IsolatedDynamicTools bool
@@ -120,7 +124,7 @@ func (c codexClient) thread() (string, error) {
 		"ephemeral": true, "isolatedDynamicTools": true, "dynamicTools": []any{}, "environments": []any{},
 		"sandbox": "read-only", "approvalPolicy": "never",
 		"baseInstructions":      "你是研发工作台的文本助手。根据用户明确提供的信息回答，缺失的信息标记为待确认。",
-		"developerInstructions": "仅根据输入完成文本任务。涉及开发实现时先输出需求规格草稿，列明验收条件和待确认事项。不得声称已读项目、修改文件或运行测试。",
+		"developerInstructions": instructions,
 	}, &r)
 	if err != nil {
 		return "", err

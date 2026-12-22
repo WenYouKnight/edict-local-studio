@@ -18,6 +18,25 @@ const ticketSource=ref<WorkLog|null>(null)
 import {Task as TaskModel} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
 import {nextStep} from './taskStart'
 const editingTask=ref<Task|null>(null)
+const executing=ref<Task|null>(null)
+const runFolder=ref(''),runGoal=ref(''),runReport=ref(''),runningCode=ref(false)
+function openRun(task:Task){
+  executing.value=task
+  const folders=selectedProject.value?.folders??[]
+  runFolder.value=folders.length===1?folders[0].id+':'+folders[0].revision:''
+  runGoal.value=''
+  runReport.value=''
+}
+async function runCode(testOnly:boolean){
+  const task=executing.value
+  if(!task||runningCode.value||!runFolder.value)return
+  runningCode.value=true
+  runReport.value=''
+  try{
+    runReport.value=await Desk.RunDevelopment(task.id,task.updatedAt,runFolder.value,runGoal.value,testOnly)
+  }catch(e){runReport.value=String(e)}
+  finally{runningCode.value=false}
+}
 const configuring=ref(false)
 const dispatcher=ref<InstanceType<typeof DispatchDocument>|null>(null)
 const editor=ref<InstanceType<typeof TaskDetails>|null>(null)
@@ -39,9 +58,11 @@ function receiveDocument(doc:Document){
     setMessage('已保存需求草稿，请核对后确认版本',true)
   }
 }
-async function taskSaved(message:string){
+async function taskSaved(message:string,startedId?:string){
   editingTask.value=null
   await refresh()
+  const started=tasks.value.find(t=>t.id===startedId && t.status==='in_progress')
+  if(started && selectedProject.value?.folders.length)openRun(started)
   setMessage(message,true)
 }
 const reviewing = ref<Task|null>(null)
@@ -603,7 +624,8 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
                   <h3>{{task.title}}</h3>
                   <p v-if="task.details.owner || task.details.due">{{task.details.owner}} {{task.details.due}}</p>
                   <div class="task-card-bottom">
-                    <button v-if="['in_progress','review','done'].includes(task.status)" class="text-button" @click="reviewing=task">{{task.status==='done'?'查看验收':'验证与验收'}}</button>
+                    <button v-if="task.status==='in_progress'" class="text-button" @click="openRun(task)">编码并测试</button>
+                    <button v-else-if="['review','done'].includes(task.status)" class="text-button" @click="reviewing=task">{{task.status==='done'?'查看验收':'验证与验收'}}</button>
                     <button v-else class="text-button" @click="editingTask=task">{{nextStep(!!task.documentId,task.details) || (task.status==='blocked'?'查看阻塞':'开始开发')}}</button>
                     <details class="task-binding-history"><summary>更多</summary>
                       <button class="text-button" @click="editingTask=task">任务详情</button>
@@ -690,6 +712,27 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
       </div>
       <p v-if="errorMessage" role="alert">{{errorMessage}}</p>
     </div>
+  </div>
+  <div v-if="executing && selectedProject" class="modal-backdrop">
+    <form class="modal-card document-modal" @submit.prevent="runCode(false)">
+      <div class="modal-header"><h2>{{executing.title}}</h2><button type="button" class="close-button" :disabled="runningCode" @click="executing=null">×</button></div>
+      <label>本次工作区<select v-model="runFolder" required :disabled="runningCode">
+        <option disabled value="">选择允许读写的目录</option>
+        <option v-for="f in selectedProject.folders" :key="f.id" :value="f.id+':'+f.revision">{{f.name}} · {{f.path}}</option>
+      </select></label>
+      <p v-if="!selectedProject.folders.length">请先编辑项目，添加本地代码目录。</p>
+      <label>补充指令（可选）<input v-model.trim="runGoal" :disabled="runningCode" placeholder="默认按已确认的文档实现并补充测试"></label>
+      <div class="modal-note">授权后会发送该目录的源码并直接写入改动，请先备份。自动测试支持纯 Go 离线模块（WASI）。仅测试不会发送代码。</div>
+      <pre v-if="runReport" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto">{{runReport}}</pre>
+      <div class="modal-actions">
+        <button v-if="runningCode" type="button" class="button secondary" @click="Desk.StopModel('workspace')">执行中 · 停止</button>
+        <template v-else>
+          <button type="button" class="text-button" @click="reviewing=executing;executing=null">查看验收</button>
+          <button type="button" class="button secondary" :disabled="!runFolder" @click="runCode(true)">仅测试</button>
+          <button type="submit" class="button primary" :disabled="!runFolder">编码并测试</button>
+        </template>
+      </div>
+    </form>
   </div>
   <div v-if="editingTask" class="modal-backdrop">
     <div class="modal-card document-modal"><div class="modal-header"><h2>{{editingTask.id?'任务详情':'新建任务'}}</h2><button class="close-button" :disabled="editor?.busy" @click="editingTask=null;refresh()">×</button></div>

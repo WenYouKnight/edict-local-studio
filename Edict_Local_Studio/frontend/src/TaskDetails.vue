@@ -4,7 +4,7 @@ import {EditTask,CreateDocument,ConfirmDocument,CreateTask,RebindTaskDocument,Up
 import {nextStep} from './taskStart'
 import type {Task,Document} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
 const props=defineProps<{task:Task,documents:Document[],outline:string}>()
-const emit=defineEmits<{saved:[message:string],dispatch:[title:string,description:string],document:[doc:Document]}>()
+const emit=defineEmits<{saved:[message:string,startedId?:string],dispatch:[title:string,description:string],document:[doc:Document]}>()
 const current=ref(props.task)
 const title=ref(props.task.title)
 const description=ref(props.task.description)
@@ -67,7 +67,7 @@ async function save(start=false){
   await EditTask(current.value.id,current.value.updatedAt,title.value,description.value,{...details.value,designId:selected?.id||'',designVersion:selected?.version||0})
   edited=true
   if(start)await UpdateTaskStatus(current.value.id,'in_progress')
-  emit('saved',start?'任务已移至开发中':'任务已保存')
+  emit('saved',start?'任务已移至开发中':'任务已保存',start?current.value.id:undefined)
  }catch(e){
   if(edited)emit('saved','任务已保存，开工失败：'+String(e))
   else error.value=String(e)

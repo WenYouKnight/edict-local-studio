@@ -11,7 +11,7 @@ info:
   description: "本地 AI 研发工作台"
   copyright: "(c) 2026, Edict Local Studio contributors"
   comments: "按已确认需求推进个人研发项目"
-  version: "0.6.6"
+  version: "0.6.7"
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

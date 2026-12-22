@@ -6,6 +6,7 @@ toolchain go1.26.12
 
 require (
 	github.com/google/uuid v1.6.0
+	github.com/tetratelabs/wazero v1.12.0
 	github.com/wailsapp/wails/v3 v3.0.0
 	modernc.org/sqlite v1.46.1
 )

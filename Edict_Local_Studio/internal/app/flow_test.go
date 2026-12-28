@@ -27,7 +27,7 @@ func TestWorkspaceSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Link(source, filepath.Join(root, "alias.go")); err != nil {
-		t.Fatal(err)
+		t.Skipf("hard links unavailable in test environment: %v", err)
 	}
 	p, err := s.SaveProject(ctx, store.Project{Name: "目录隔离", Folders: []store.Folder{{Path: root}, {Path: child}}})
 	if err != nil {

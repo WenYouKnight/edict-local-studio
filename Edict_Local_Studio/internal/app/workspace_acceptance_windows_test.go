@@ -93,7 +93,7 @@ func TestSum(t *testing.T){
 		t.Fatal(err)
 	}
 	if err = os.Link(external, filepath.Join(dir, "alias.go")); err != nil {
-		t.Fatal(err)
+		t.Skipf("hard links unavailable in test environment: %v", err)
 	}
 	if _, err = tree.read("alias.go"); err == nil {
 		t.Fatal("read hard link")

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -20,6 +21,27 @@ import (
 )
 
 type testLog struct{ strings.Builder }
+
+// Only compiler diagnostics and failed test cases may be sent for repair.
+type testFailure struct{ diagnostic string }
+
+func (e testFailure) Error() string { return e.diagnostic }
+
+func (t *sourceTree) test(ctx context.Context, dataDir string) (string, error) {
+	if t.nestedModule {
+		return "", errors.New("未执行：检测到嵌套 Go 模块，请分别关联后再测试")
+	}
+	var note string
+	if len(t.stack) > 0 {
+		stack := strings.Join(slices.Sorted(maps.Keys(t.stack)), "、")
+		if _, ok := t.files["go.mod"]; !ok {
+			return "", fmt.Errorf("未执行：检测到 %s，请在项目环境手动测试并补录证据", stack)
+		}
+		note = "仅验证 Go，" + stack + " 仍需手动测试。\n"
+	}
+	result, err := runGoTests(ctx, dataDir, t.files)
+	return note + result, err
+}
 
 func (l *testLog) Write(b []byte) (int, error) {
 	if left := 16384 - l.Len(); left > 0 {
@@ -95,7 +117,17 @@ func runGoTests(ctx context.Context, dataDir string, files map[string]string) (s
 		cmd.Stdout = &log
 		cmd.Stderr = &log
 		if err = cmd.Run(); err != nil {
-			return summary.String(), fmt.Errorf("%s 离线编译失败：%w\n%s", dir, err, log.String())
+			if ctx.Err() != nil {
+				return summary.String(), ctx.Err()
+			}
+			if log.Len() == 0 {
+				return summary.String(), fmt.Errorf("%s 离线编译失败：%w", dir, err)
+			}
+			diagnostic := strings.ReplaceAll(log.String(), tmp, "<临时目录>")
+			if strings.Contains(diagnostic, "no required module provides package") || strings.Contains(diagnostic, "build constraints exclude all Go files") || strings.Contains(diagnostic, "is not in std") {
+				return summary.String(), fmt.Errorf("%s 离线依赖或平台不支持，请手动验证\n%s", dir, diagnostic)
+			}
+			return summary.String(), testFailure{fmt.Sprintf("%s 离线编译失败\n%s", dir, diagnostic)}
 		}
 		wasm, err := os.ReadFile(binary)
 		if err != nil {
@@ -105,6 +137,12 @@ func runGoTests(ctx context.Context, dataDir string, files map[string]string) (s
 		cfg := wazero.NewModuleConfig().WithName("").WithArgs("test", "-test.v").WithRandSource(rand.Reader).WithSysNanotime().WithSysWalltime().WithSysNanosleep().WithStdout(&log).WithStderr(&log)
 		_, err = rt.InstantiateWithConfig(ctx, wasm, cfg)
 		if err != nil {
+			if ctx.Err() != nil {
+				return summary.String(), ctx.Err()
+			}
+			if strings.Contains(log.String(), "--- FAIL: ") {
+				return summary.String(), testFailure{fmt.Sprintf("%s 测试失败\n%s", dir, log.String())}
+			}
 			return summary.String(), fmt.Errorf("%s 测试失败：%w\n%s", dir, err, log.String())
 		}
 		if !strings.Contains(log.String(), "--- PASS: ") {

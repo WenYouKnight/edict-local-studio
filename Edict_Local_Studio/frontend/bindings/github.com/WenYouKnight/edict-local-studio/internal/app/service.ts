@@ -230,6 +230,9 @@ export function ListTickets(): $CancellablePromise<store$0.Ticket[]> {
         return $$createType17($result);
     });
 }
+export function ListTicketTemplates(): $CancellablePromise<store$0.TicketTemplate[]> { return $Call.ByID(6922003).then(($result: any) => $Create.Array(store$0.TicketTemplate.createFrom)($result)); }
+export function SaveTicketTemplate(template: store$0.TicketTemplate): $CancellablePromise<void> { return $Call.ByID(3346682511, template); }
+export function DeleteTicketTemplate(id: string): $CancellablePromise<void> { return $Call.ByID(3304605005, id); }
 
 /**
  * ListWeeklyReports returns saved report drafts.
@@ -315,9 +318,12 @@ export function RunCodex(prompt: string): $CancellablePromise<string> {
     return $Call.ByID(1545911760, prompt);
 }
 
-export function RunDevelopment(id: string, expected: string, folderKey: string, goal: string, testOnly: boolean): $CancellablePromise<string> {
-    return $Call.ByID(2959765102, id, expected, folderKey, goal, testOnly);
+export function RunDevelopment(id: string, expected: string, writable: string[], readOnly: string[], goal: string, testOnly: boolean, repair: boolean): $CancellablePromise<string> {
+    return $Call.ByID(2959765102, id, expected, writable, readOnly, goal, testOnly, repair);
 }
+
+export function WorkspaceTechStack(projectID: string, folderID: string, revision: number): $CancellablePromise<$models.TechStackSummary> { return $Call.ByID(1457372487, projectID, folderID, revision).then(($result: any) => $models.TechStackSummary.createFrom($result)); }
+export function WorkspaceTechStacks(projectID: string, selections: string[]): $CancellablePromise<$models.TechStackSummary[]> { return $Call.ByID(4077967580, projectID, selections).then(($result: any) => $Create.Array($models.TechStackSummary.createFrom)($result)); }
 
 export function RunJob(r: store$0.JobRef, name: string, m: $models.Model, preview: string): $CancellablePromise<void> {
     return $Call.ByID(2811437960, r, name, m, preview);

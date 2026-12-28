@@ -846,6 +846,13 @@ export class Ticket {
     }
 }
 
+/** TicketTemplate is a reusable, editable starting point for a manual ticket. */
+export class TicketTemplate {
+    "id": string; "name": string; "title": string; "department": string; "criteria": string; "createdAt": string; "updatedAt": string;
+    constructor($$source: Partial<TicketTemplate> = {}) { this.id=""; this.name=""; this.title=""; this.department=""; this.criteria=""; this.createdAt=""; this.updatedAt=""; Object.assign(this,$$source); }
+    static createFrom($$source: any = {}): TicketTemplate { return new TicketTemplate(typeof $$source === 'string' ? JSON.parse($$source) : $$source); }
+}
+
 /**
  * WeeklyReport is an editable report draft with source references.
  */

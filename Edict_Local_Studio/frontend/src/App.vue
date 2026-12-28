@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import {Events} from '@wailsio/runtime'
 import * as Desk from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/app/service'
 import type { Document, Folder, Project, Task, WorkLog, WeeklyReport } from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
+import type { TechStackSummary } from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/app/models'
 
 import BusinessFlow from './BusinessFlow.vue'
 import TaskReview from './TaskReview.vue'
@@ -16,33 +18,64 @@ const codex=ref('')
 const checkingDocument=ref<Document|null>(null)
 const ticketSource=ref<WorkLog|null>(null)
 import {Task as TaskModel} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
-import {nextStep} from './taskStart'
+import {nextStep,restoreWorkspaceModes,workspaceSelection} from './taskStart'
 const editingTask=ref<Task|null>(null)
 const executing=ref<Task|null>(null)
-const runFolder=ref(''),runGoal=ref(''),runReport=ref(''),runningCode=ref(false)
+const runModes=ref<Record<string,string>>({}),runGoal=ref(''),runReport=ref(''),runningCode=ref(false)
+const lastRunModes=ref<Record<string,Record<string,string>>>({})
+const runSelection=computed(()=>workspaceSelection(runModes.value))
+const repair=ref(false),runStage=ref('')
+const techStacks=ref<Record<string,TechStackSummary>>({})
+const scanningTech=ref(false)
+const reviewRevision=ref(0)
+const hasSpec=computed(()=>documents.value.some(d=>d.status==='confirmed'&&['需求规格','缺陷规格'].includes(d.kind)))
 function openRun(task:Task){
+  reviewing.value=null
   executing.value=task
   const folders=selectedProject.value?.folders??[]
-  runFolder.value=folders.length===1?folders[0].id+':'+folders[0].revision:''
+  const keys=folders.map(f=>f.id+':'+f.revision)
+  runModes.value=restoreWorkspaceModes(keys,lastRunModes.value[task.projectId+':'+task.id],folders.length===1)
+  repair.value=false
   runGoal.value=''
   runReport.value=''
+  techStacks.value={}
+  scanningTech.value=false
+}
+async function scanTechStacks(){
+  const project=selectedProject.value
+  if(!project||scanningTech.value)return
+  const selected=project.folders.filter(folder=>runModes.value[folder.id+':'+folder.revision])
+  if(!selected.length)return
+  scanningTech.value=true
+  try {
+    const summaries=await Desk.WorkspaceTechStacks(project.id,selected.map(folder=>folder.id+':'+folder.revision))
+    for(const summary of summaries) techStacks.value[summary.folderID+':'+summary.revision]=summary
+  } catch(e) { runReport.value=String(e) }
+  finally { scanningTech.value=false }
 }
 async function runCode(testOnly:boolean){
   const task=executing.value
-  if(!task||runningCode.value||!runFolder.value)return
+  const {writable,readOnly}=runSelection.value
+  if(!task||runningCode.value||(!writable.length&&(!testOnly||!readOnly.length)))return
+  lastRunModes.value[task.projectId+':'+task.id]={...runModes.value}
   runningCode.value=true
+  runStage.value='等待本次授权'
   runReport.value=''
+  const off=Events.On('development-progress',event=>{runStage.value=event.data})
   try{
-    runReport.value=await Desk.RunDevelopment(task.id,task.updatedAt,runFolder.value,runGoal.value,testOnly)
+    runReport.value=await Desk.RunDevelopment(task.id,task.updatedAt,writable,readOnly,runGoal.value,testOnly,!testOnly&&repair.value)
   }catch(e){runReport.value=String(e)}
-  finally{runningCode.value=false}
+  finally{off();runningCode.value=false;reviewRevision.value++}
 }
 const configuring=ref(false)
 const dispatcher=ref<InstanceType<typeof DispatchDocument>|null>(null)
 const editor=ref<InstanceType<typeof TaskDetails>|null>(null)
-function newTask(){
-  if(!selectedProject.value)return
-  const task=new TaskModel({projectId:selectedProject.value.id,status:'needs_info'})
+function newTask(goal='',doc?:Document){
+  const project=selectedProject.value
+  if(!project||editingTask.value||(doc&&doc.projectId!==project.id))return
+  if(doc)documents.value.unshift(doc)
+  page.value='board'
+  const task=new TaskModel({projectId:project.id,status:'needs_info',title:doc?.title||Array.from(goal).slice(0,60).join(''),description:goal,documentId:doc?.id,documentVersion:doc?.version})
   task.details.priority='标准'
   editingTask.value=task
 }
@@ -58,11 +91,14 @@ function receiveDocument(doc:Document){
     setMessage('已保存需求草稿，请核对后确认版本',true)
   }
 }
-async function taskSaved(message:string,startedId?:string){
+async function taskSaved(message:string,startedId?:string,direct=false){
   editingTask.value=null
   await refresh()
   const started=tasks.value.find(t=>t.id===startedId && t.status==='in_progress')
-  if(started && selectedProject.value?.folders.length)openRun(started)
+  if(started){
+    openRun(started)
+    if(direct&&selectedProject.value?.folders.length===1)void runCode(false)
+  }
   setMessage(message,true)
 }
 const reviewing = ref<Task|null>(null)
@@ -80,6 +116,7 @@ function logFlow(summary:string){
 type Page = 'overview' | 'board' | 'specs' | 'flow' | 'tickets' | 'logs' | 'reports' | 'settings' | 'agents' | 'verification'
 
 const page = ref<Page>('overview')
+const showMoreNav = ref(false)
 const projects = ref<Project[]>([])
 const archivedProjects = ref<Project[]>([])
 const selectedProject = ref<Project | null>(null)
@@ -101,6 +138,7 @@ const logEnd = ref(defaultReportEnd)
 const logProjectId = ref('')
 
 const showProjectForm = ref(false)
+const showProjectAdvanced = ref(false)
 const showDocumentForm = ref(false)
 const showLogForm = ref(false)
 const editingLog = ref<WorkLog | null>(null)
@@ -389,6 +427,7 @@ function editProject(project: Project) {
   projectTechStack.value = project.techStack
   projectConstraints.value = project.constraints
   projectFolders.value = project.folders.map(folder => ({ ...folder }))
+  showProjectAdvanced.value = true
   showProjectForm.value = true
 }
 
@@ -400,12 +439,14 @@ function startNewProject() {
   projectTechStack.value = ''
   projectConstraints.value = ''
   projectFolders.value = []
+  showProjectAdvanced.value = false
   showProjectForm.value = true
 }
 
 function closeProjectForm() {
   showProjectForm.value = false
   editingProject.value = null
+  showProjectAdvanced.value = false
 }
 
 async function archiveProject(project: Project) {
@@ -547,20 +588,19 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
       <button class="nav-item" :class="{ active: page === 'specs' }" @click="page = 'specs'">
         <span class="nav-icon">▤</span><span>需求文档</span>
       </button>
-      <button class="nav-item" :class="{ active: page === 'flow' }" @click="page = 'flow'">
-        <span class="nav-icon">⑂</span><span>业务流程图</span>
-      </button>
-      <button class="nav-item" :class="{ active: page === 'verification' }" @click="page='verification'"><span class="nav-icon">✓</span><span>测试与验证</span></button>
-      <button class="nav-item" :class="{ active: page === 'agents' }" @click="page='agents'"><span class="nav-icon">✧</span><span>AI 协作</span></button>
       <button class="nav-item" :class="{ active: page === 'tickets' }" @click="ticketSource=null;page='tickets'">
         <span class="nav-icon">☷</span><span>独立工单</span>
       </button>
       <button class="nav-item" :class="{ active: page === 'logs' }" @click="page = 'logs'">
         <span class="nav-icon">✎</span><span>工作记录</span>
       </button>
-      <button class="nav-item" :class="{ active: page === 'reports' }" @click="page = 'reports'">
-        <span class="nav-icon">▧</span><span>周报</span>
-      </button>
+      <button class="nav-more-toggle" @click="showMoreNav=!showMoreNav">{{showMoreNav?'收起更多功能':'更多功能'}} <span>{{showMoreNav?'⌃':'⌄'}}</span></button>
+      <div v-if="showMoreNav" class="nav-more">
+        <button class="nav-item" :class="{ active: page === 'flow' }" @click="page = 'flow'"><span class="nav-icon">⑂</span><span>业务流程图</span></button>
+        <button class="nav-item" :class="{ active: page === 'verification' }" @click="page='verification'"><span class="nav-icon">✓</span><span>测试与验证</span></button>
+        <button class="nav-item" :class="{ active: page === 'agents' }" @click="page='agents'"><span class="nav-icon">✧</span><span>AI 协作</span></button>
+        <button class="nav-item" :class="{ active: page === 'reports' }" @click="page = 'reports'"><span class="nav-icon">▧</span><span>周报</span></button>
+      </div>
       <div class="nav-label projects-label">项目</div>
       <div class="project-list">
         <button v-for="project in projects" :key="project.id" class="project-nav" :class="{ selected: selectedProject?.id === project.id }" @click="selectProject(project); page = 'board'">
@@ -587,7 +627,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
         <div v-if="errorMessage" class="notice error-notice">{{ errorMessage }}</div>
         <div v-if="successMessage" class="notice success-notice">{{ successMessage }}</div>
 
-        <QuickRun v-if="['overview','board','agents'].includes(page)" :key="selectedProject?.id" :project-id="selectedProject?.id" @saved="receiveDocument" />
+        <QuickRun v-if="['overview','board','agents'].includes(page)" :project-id="selectedProject?.id" :project-name="selectedProject?.name" :has-spec="hasSpec" @saved="receiveDocument" @develop="newTask" />
         <template v-if="page === 'overview'">
           <div class="page-heading"><div><div class="eyebrow">你的个人研发空间</div><h1>早上好，今天继续推进一点点。</h1><p>把想法变成清晰的需求，再按确认过的文档逐步交付。</p></div><button class="button primary" @click="startNewProject"><span>＋</span> 新建项目</button></div>
           <div class="summary-grid">
@@ -612,7 +652,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
           <div class="page-heading compact-heading"><div><div class="eyebrow">{{ selectedProject?.name || '选择一个项目' }}</div><h1>任务看板</h1></div>
             <div class="topbar-actions">
               <button class="text-button" :disabled="!selectedProject" @click="openDispatch()">补需求文档</button>
-              <button class="button primary" :disabled="!selectedProject" @click="newTask">新建任务</button>
+              <button class="button primary" :disabled="!selectedProject" @click="newTask()">新建任务</button>
             </div>
           </div>
           <div v-if="!selectedProject" class="empty-state"><div class="empty-art">▦</div><h3>选择一个项目开始</h3><p>从侧边栏选择项目，或先创建一个新项目。</p><button class="button primary" @click="startNewProject">新建项目</button></div>
@@ -657,7 +697,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
           <div class="board-toolbar" v-if="tasks.length"><label>研发任务
             <select v-model="testTaskId"><option value="">选择任务</option><option v-for="t in tasks" :key="t.id" :value="t.id">{{t.title}} · {{defaults.find(d=>d.id===t.status)?.title}}</option></select>
           </label></div>
-          <TaskReview v-if="testTask" :key="testTask.id+testTask.updatedAt" :initial-item="configuredItem" :task="testTask" :documents="documents" @saved="verificationSaved" @configured="commandSaved" />
+          <TaskReview v-if="testTask" :key="testTask.id+testTask.updatedAt+reviewRevision" :initial-item="configuredItem" :task="testTask" :documents="documents" @run="openRun" @saved="verificationSaved" @configured="commandSaved" />
           <div v-else class="empty-state"><h3>{{tasks.length?'选择任务查看验收项和历史结果':'请先选择项目并创建研发任务'}}</h3><button class="button" @click="page='board'">任务看板</button></div>
         </template>
         <template v-else-if="page === 'flow'">
@@ -716,20 +756,34 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
   <div v-if="executing && selectedProject" class="modal-backdrop">
     <form class="modal-card document-modal" @submit.prevent="runCode(false)">
       <div class="modal-header"><h2>{{executing.title}}</h2><button type="button" class="close-button" :disabled="runningCode" @click="executing=null">×</button></div>
-      <label>本次工作区<select v-model="runFolder" required :disabled="runningCode">
-        <option disabled value="">选择允许读写的目录</option>
-        <option v-for="f in selectedProject.folders" :key="f.id" :value="f.id+':'+f.revision">{{f.name}} · {{f.path}}</option>
-      </select></label>
+      <label v-for="f in selectedProject.folders" :key="f.id" class="workspace-access">
+        <span>{{f.name}} {{f.role}}<small>{{f.path}}</small></span>
+        <select v-model="runModes[f.id+':'+f.revision]" :disabled="runningCode">
+          <option value="">不访问</option><option value="read">只读参考</option><option value="write">允许编码</option>
+        </select>
+      </label>
       <p v-if="!selectedProject.folders.length">请先编辑项目，添加本地代码目录。</p>
       <label>补充指令（可选）<input v-model.trim="runGoal" :disabled="runningCode" placeholder="默认按已确认的文档实现并补充测试"></label>
-      <div class="modal-note">授权后会发送该目录的源码并直接写入改动，请先备份。自动测试支持纯 Go 离线模块（WASI）。仅测试不会发送代码。</div>
+      <label><input type="checkbox" style="width:auto" v-model="repair" :disabled="runningCode"> 测试失败时允许再发送一次源码和失败日志，尝试修复并复测（可能计费）</label>
+      <button type="button" class="button secondary" :disabled="runningCode||scanningTech||!runSelection.writable.length&&!runSelection.readOnly.length" @click="scanTechStacks">{{scanningTech?'识别中…':'识别所选目录技术栈'}}</button>
+      <div class="tech-stack-notice" v-if="selectedProject?.folders.length">
+        <strong>目录技术栈与测试方式</strong>
+        <p v-for="folder in selectedProject.folders" :key="folder.id+':'+folder.revision">
+          {{folder.name}} · {{techStacks[folder.id+':'+folder.revision]?.stack.join('、') || '正在识别'}}<br>
+          <span>{{techStacks[folder.id+':'+folder.revision]?.automaticTest || '扫描完成后显示自动测试能力'}}</span>
+          <span v-if="techStacks[folder.id+':'+folder.revision]?.suggestedCommands.length"> · 建议：{{techStacks[folder.id+':'+folder.revision]?.suggestedCommands.join('；')}}</span><br>
+          <span v-if="techStacks[folder.id+':'+folder.revision]?.evidence.length">检测依据：{{techStacks[folder.id+':'+folder.revision]?.evidence.join('、')}}</span>
+        </p>
+      </div>
+      <div class="modal-note">只有点击“识别所选目录技术栈”或开始执行后，工作台才会读取本次选中的目录。编码会向 Codex 发送所选目录的相关源码，直接写入并测试允许编码的目录。失败保留改动，请先备份。未验证的技术栈只给出手动测试建议，不会自动执行项目命令。</div>
+      <p v-if="runningCode" role="status">{{runStage}}…</p>
       <pre v-if="runReport" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto">{{runReport}}</pre>
       <div class="modal-actions">
         <button v-if="runningCode" type="button" class="button secondary" @click="Desk.StopModel('workspace')">执行中 · 停止</button>
         <template v-else>
           <button type="button" class="text-button" @click="reviewing=executing;executing=null">查看验收</button>
-          <button type="button" class="button secondary" :disabled="!runFolder" @click="runCode(true)">仅测试</button>
-          <button type="submit" class="button primary" :disabled="!runFolder">编码并测试</button>
+          <button type="button" class="button secondary" :disabled="!runSelection.writable.length&&!runSelection.readOnly.length" @click="runCode(true)">仅测试</button>
+          <button type="submit" class="button primary" :disabled="!runSelection.writable.length">编码并测试</button>
         </template>
       </div>
     </form>
@@ -751,20 +805,23 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
   </div>
   <div v-if="reviewing" class="modal-backdrop" @click.self="reviewing=null">
     <div class="modal-card document-modal"><div class="modal-header"><h2>验证与追溯</h2><button class="close-button" @click="reviewing=null">×</button></div>
-      <TaskReview :task="reviewing" :documents="documents" @saved="verificationSaved" @configured="commandSaved" />
+      <TaskReview :task="reviewing" :documents="documents" @run="openRun" @saved="verificationSaved" @configured="commandSaved" />
     </div>
   </div>
   <div v-if="showProjectForm" class="modal-backdrop" @click.self="closeProjectForm">
     <form class="modal-card" @submit.prevent="createProject"><div class="modal-header"><div><div class="eyebrow">{{ editingProject ? '更新项目资料' : '新的工作空间' }}</div><h2>{{ editingProject ? '编辑项目' : '创建项目' }}</h2></div><button class="close-button" type="button" @click="closeProjectForm">×</button></div>
       <label>项目名称<input v-model="projectName" autofocus placeholder="例如：Edict Local Studio" /></label>
-      <label>项目说明<textarea v-model="projectDescription" rows="3" placeholder="项目介绍或补充说明"></textarea></label>
-      <label>项目目标<textarea v-model="projectGoal" rows="3" placeholder="项目要解决的问题或预期成果"></textarea></label>
-      <label>技术栈<textarea v-model="projectTechStack" rows="2" placeholder="例如：Go、Vue、SQLite"></textarea></label>
-      <label>项目约束<textarea v-model="projectConstraints" rows="3" placeholder="兼容性、技术边界、时间或其他限制"></textarea></label>
       <div class="folder-actions">
-        <strong>工作区目录 · {{ projectFolders.length }}</strong>
+        <strong>工作区目录</strong>
         <button type="button" class="button secondary small" @click="addFolder()">手填路径</button>
         <button type="button" class="button secondary small" @click="chooseFolder()">＋ 添加文件夹</button>
+      </div>
+      <button type="button" class="nav-more-toggle project-more-toggle" @click="showProjectAdvanced=!showProjectAdvanced">{{showProjectAdvanced?'收起补充信息':'补充项目说明（可选）'}} <span>{{showProjectAdvanced?'⌃':'⌄'}}</span></button>
+      <div v-if="showProjectAdvanced" class="project-advanced-fields">
+        <label>项目说明<textarea v-model="projectDescription" rows="2" placeholder="项目介绍或补充说明"></textarea></label>
+        <label>项目目标<textarea v-model="projectGoal" rows="2" placeholder="项目要解决的问题或预期成果"></textarea></label>
+        <label>技术栈<textarea v-model="projectTechStack" rows="2" placeholder="例如：Go、Vue、SQLite"></textarea></label>
+        <label>项目约束<textarea v-model="projectConstraints" rows="2" placeholder="兼容性、技术边界、时间或其他限制"></textarea></label>
       </div>
       <div v-for="(folder, index) in projectFolders" :key="folder.id || index" class="folder-row">
         <label>名称<input v-model="folder.name" placeholder="默认使用文件夹名" /></label>

@@ -31,6 +31,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .nav-item { width: 100%; height: 39px; display: flex; align-items: center; gap: 12px; padding: 0 11px; margin: 2px 0; border: 0; border-radius: 7px; background: transparent; color: #697281; text-align: left; font-size: 12px; font-weight: 550; cursor: pointer; }
 .nav-item:hover, .project-nav:hover, .add-project-nav:hover { background: #f1f4f4; color: var(--ink); }
 .nav-item.active { background: #eaf3ef; color: #247358; font-weight: 650; }
+  .nav-more-toggle { width: 100%; margin: 6px 0; padding: 7px 11px; border: 0; background: transparent; color: #8a939e; text-align: left; font-size: 11px; cursor: pointer; }
+  .nav-more-toggle span { float: right; }
+  .project-advanced-fields { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .nav-icon { width: 18px; text-align: center; font-size: 16px; line-height: 1; }
 .nav-count { min-width: 20px; margin-left: auto; padding: 2px 6px; border-radius: 5px; background: #fff; color: #6e7885; text-align: center; font-size: 10px; }
 .projects-label { margin-top: 28px; }
@@ -186,8 +189,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .modal-card input::placeholder, .modal-card textarea::placeholder { color: #b0b6bf; }
 .modal-card textarea { resize: vertical; line-height: 1.6; }
 .modal-card select:disabled, .modal-card input:disabled { color: #8f97a2; background: #f7f8f9; }
+.modal-card .workspace-access { display: grid; grid-template-columns: minmax(0,1fr) 116px; gap: 12px; align-items: center; font-size: 13px; overflow-wrap: anywhere; }
+.workspace-access small { display: block; margin-top: 4px; font-weight: 400; }
 .optional { margin-left: 5px; color: #9ca3ad; font-weight: 400; }
 .modal-note { padding: 9px 10px; border-radius: 6px; background: #f7f8f8; color: #818995; font-size: 9px; line-height: 1.55; }
+.tech-stack-notice { padding: 10px; border: 1px solid #dce7ef; border-radius: 8px; background: #f8fbfd; color: #41515e; font-size: 11px; line-height: 1.55; }
+.tech-stack-notice p { margin: 7px 0 0; }
+.tech-stack-notice span { color: #687681; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 19px; }
 .spec-guidance { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid #e5eee9; border-radius: 6px; background: #f5f9f6; color: #44745f; font-size: 9px; }
 .spec-guidance span { color: #86958d; }

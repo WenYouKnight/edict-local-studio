@@ -22,7 +22,7 @@ func workspaceFile(file *os.File, path string) bool {
 	var info windows.ByHandleFileInformation
 	h := windows.Handle(file.Fd())
 	if windows.GetFileInformationByHandle(h, &info) != nil || info.NumberOfLinks != 1 ||
-		info.FileAttributes&(windows.FILE_ATTRIBUTE_DIRECTORY|windows.FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+		info.FileAttributes&(windows.FILE_ATTRIBUTE_DIRECTORY|windows.FILE_ATTRIBUTE_REPARSE_POINT|windows.FILE_ATTRIBUTE_HIDDEN) != 0 {
 		return false
 	}
 	return strings.EqualFold(workspacePath(file), filepath.Clean(path))

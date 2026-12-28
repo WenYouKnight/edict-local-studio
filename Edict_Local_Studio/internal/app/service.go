@@ -170,6 +170,21 @@ func (s *Service) SaveTicket(ctx context.Context, ticket store.Ticket, action, n
 	return s.store.SaveTicket(ctx, ticket, action, note)
 }
 
+// ListTicketTemplates returns saved templates for manual tickets.
+func (s *Service) ListTicketTemplates(ctx context.Context) ([]store.TicketTemplate, error) {
+	return s.store.ListTicketTemplates(ctx)
+}
+
+// SaveTicketTemplate creates or updates a reusable manual-ticket template.
+func (s *Service) SaveTicketTemplate(ctx context.Context, template store.TicketTemplate) error {
+	return s.store.SaveTicketTemplate(ctx, &template)
+}
+
+// DeleteTicketTemplate removes a saved manual-ticket template.
+func (s *Service) DeleteTicketTemplate(ctx context.Context, id string) error {
+	return s.store.DeleteTicketTemplate(ctx, id)
+}
+
 // CreateWorkLog saves a user-authored work note.
 func (s *Service) CreateWorkLog(ctx context.Context, projectID, category, summary, happenedOn string) (store.WorkLog, error) {
 	return s.store.CreateWorkLog(ctx, projectID, category, summary, happenedOn)

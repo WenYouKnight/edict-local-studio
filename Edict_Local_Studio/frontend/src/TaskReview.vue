@@ -3,7 +3,7 @@ import {ref,onMounted,computed,watch} from 'vue'
 import * as Desk from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/app/service'
 import type {Task,Review,Document} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
 const props=defineProps<{task:Task,documents:Document[],initialItem?:number}>()
-const emit=defineEmits<{(event:'saved'):void,(event:'configured',index:number):void}>()
+const emit=defineEmits<{(event:'saved'):void,(event:'configured',index:number):void,(event:'run',task:Task):void}>()
 const initial=props.initialItem
 const data=ref<Review>()
 const detail=ref('')
@@ -13,10 +13,10 @@ const busy=ref(false)
 const command=ref('')
 const failedOnly=ref(false)
 const changed=computed(()=>command.value.trim()!==(data.value?.commands[criterion.value-1]||''))
-const events=computed(()=>data.value?.history.filter(e=>!failedOnly.value || e.kind==='fail'))
+const events=computed(()=>data.value?.history.filter(e=>!failedOnly.value || e.kind==='fail' || ['test_result_fail','test_result_partial','test_result_not_run'].includes(e.kind)))
 watch(criterion,()=>{command.value=data.value?.commands[criterion.value-1]||''})
 const error=ref('')
-const labels:Record<string,string>={test_command:'测试命令配置',pass:'手动通过',fail:'手动未通过',binding:'任务依据变更',edit:'编辑任务',needs_info:'待整理',ready:'待办',in_progress:'开工',review:'待验收',blocked:'阻塞',done:'验收完成'}
+const labels:Record<string,string>={test_command:'测试命令配置',pass:'手动通过',fail:'手动未通过',test_result_pass:'自动测试通过（待人工验收）',test_result_fail:'自动测试失败（待人工核对）',test_result_partial:'自动测试部分通过（待人工核对）',test_result_not_run:'自动测试未执行（待人工核对）',binding:'任务依据变更',edit:'编辑任务',needs_info:'待整理',ready:'待办',in_progress:'开工',review:'待验收',blocked:'阻塞',done:'验收完成'}
 onMounted(async()=>{
  try{
   data.value=await Desk.TaskReview(props.task.id)
@@ -55,8 +55,8 @@ async function save(passed:boolean){
     <label>测试命令（可选）<input v-model="command" :disabled="!!detail.trim()" maxlength="2000" placeholder="例如 go test ./..."></label>
     <button class="button" :disabled="!changed" @click="configure">{{command.trim()?'保存命令':'清空命令'}}</button>
     <button class="button" v-if="changed" @click="command=data.commands[criterion-1]">撤销编辑</button>
-    <button class="button" disabled>自动运行不可用</button>
-    <p>当前 Codex 连接无法逐次审批读取、写入和命令。请自行验证后补录。命令历史随项目备份，请勿填写密钥。</p>
+    <button v-if="task.status==='in_progress'" class="button secondary" :disabled="changed||!!detail.trim()" @click="emit('run',task)">选择工作区并测试</button>
+    <p>进行中的任务可运行离线 Go WASI 测试。自定义命令仅供记录，不会自动执行。请核对时间线后逐条补录验收证据，勿填写密钥。</p>
     <h3>手动验证结果</h3>
     <input :disabled="changed" v-model.trim="artifact" placeholder="产物版本，例如提交号或构建编号">
     <textarea v-model.trim="detail" :disabled="changed" :placeholder="changed?'请先保存或撤销命令修改':'实际验证过程、结果和依据'" rows="3"></textarea>

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 )
@@ -24,10 +25,11 @@ type Ticket struct {
 }
 
 func validateOwner(department, owner string) error {
-	if department != "工程" && department != "质量审核" && department != "内容与文档" {
-		return errors.New("请选择负责部门")
+	department = strings.TrimSpace(department)
+	if department == "" || len([]rune(department)) > 80 || strings.IndexFunc(department, unicode.IsControl) >= 0 {
+		return errors.New("请填写有效的部门名称（最多 80 个字符且不能包含控制字符）")
 	}
-	if strings.TrimSpace(owner) == "" || strings.ContainsAny(owner, "\r\n") {
+	if strings.TrimSpace(owner) == "" || strings.IndexFunc(owner, unicode.IsControl) >= 0 {
 		return errors.New("请填写负责人")
 	}
 	return nil
@@ -105,14 +107,15 @@ func (s *Store) SaveTicket(ctx context.Context, input Ticket, action, note strin
 	category := "progress"
 	switch action {
 	case "创建", "改派":
+		department := strings.TrimSpace(input.Department)
 		owner := strings.TrimSpace(input.Owner)
-		if err = validateOwner(input.Department, owner); err != nil {
+		if err = validateOwner(department, owner); err != nil {
 			return err
 		}
-		if t.Owner == owner && t.Department == input.Department {
+		if t.Owner == owner && t.Department == department {
 			return errors.New("请更换部门或负责人")
 		}
-		t.Department, t.Owner, t.Status = input.Department, owner, "待处理"
+		t.Department, t.Owner, t.Status = department, owner, "待处理"
 	case "开始":
 		if t.Status != "待处理" && t.Status != "已暂停" {
 			return errors.New("当前无法开始")

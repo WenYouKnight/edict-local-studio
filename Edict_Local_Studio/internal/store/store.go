@@ -165,6 +165,11 @@ CREATE TABLE IF NOT EXISTS tickets (
  title TEXT NOT NULL, criteria TEXT NOT NULL, department TEXT NOT NULL, owner TEXT NOT NULL,
  status TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ticket_templates (
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+ department TEXT NOT NULL DEFAULT '', criteria TEXT NOT NULL,
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS ticket_events (
  ticket_id TEXT NOT NULL REFERENCES tickets(id), revision INTEGER NOT NULL,
  summary TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(ticket_id,revision)

@@ -4,7 +4,8 @@ import {EditTask,CreateDocument,ConfirmDocument,CreateTask,RebindTaskDocument,Up
 import {nextStep} from './taskStart'
 import type {Task,Document} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
 const props=defineProps<{task:Task,documents:Document[],outline:string}>()
-const emit=defineEmits<{saved:[message:string,startedId?:string],dispatch:[title:string,description:string],document:[doc:Document]}>()
+const emit=defineEmits<{saved:[message:string,startedId?:string,direct?:boolean],dispatch:[title:string,description:string],document:[doc:Document]}>()
+const direct=!props.task.id&&!!props.task.description
 const current=ref(props.task)
 const title=ref(props.task.title)
 const description=ref(props.task.description)
@@ -64,10 +65,11 @@ async function save(start=false){
    current.value=await RebindTaskDocument(current.value.id,doc.id,doc.version)
   }
   const selected=details.value.impact==='design'?design.value:null
-  await EditTask(current.value.id,current.value.updatedAt,title.value,description.value,{...details.value,designId:selected?.id||'',designVersion:selected?.version||0})
+  const owner=start&&direct&&!details.value.department&&!details.value.owner?{department:'工程',owner:'开发'}:{}
+  await EditTask(current.value.id,current.value.updatedAt,title.value,description.value,{...details.value,...owner,designId:selected?.id||'',designVersion:selected?.version||0})
   edited=true
   if(start)await UpdateTaskStatus(current.value.id,'in_progress')
-  emit('saved',start?'任务已移至开发中':'任务已保存',start?current.value.id:undefined)
+  emit('saved',start?'任务已移至开发中':'任务已保存',start?current.value.id:undefined,direct)
  }catch(e){
   if(edited)emit('saved','任务已保存，开工失败：'+String(e))
   else error.value=String(e)
@@ -77,6 +79,7 @@ async function save(start=false){
 <template>
  <form @submit.prevent="save()">
   <fieldset :disabled="busy || task.status==='done'">
+   <p v-if="direct" class="modal-note">开工时默认派发给工程部门的开发角色。单目录项目将直接请求本次编码授权，多目录项目可先选范围。</p>
    <label>任务标题<input required v-model.trim="title" maxlength="200" placeholder="要完成什么？"></label>
    <label>需求文档<select v-model="specKey">
     <option value="" :disabled="!!current.documentId">选择已有需求</option>
@@ -128,7 +131,7 @@ async function save(start=false){
   <div v-if="task.status!=='done'" class="modal-actions">
    <button class="button secondary" :disabled="busy || (writing && details.impact==='design') || spec?.status==='draft'">保存任务</button>
    <template v-if="['needs_info','ready','blocked'].includes(task.status)">
-    <button type="button" class="button primary" :disabled="busy || !!missing || !title || (writing && details.impact==='design')" @click="save(true)">{{missing || (task.status==='blocked'?'解除阻塞并开工':'开始开发')}}</button>
+    <button type="button" class="button primary" :disabled="busy || !!missing || !title || (writing && details.impact==='design')" @click="save(true)">{{missing || (direct?'派发并开始开发':task.status==='blocked'?'解除阻塞并开工':'开始开发')}}</button>
    </template>
   </div>
  </form>

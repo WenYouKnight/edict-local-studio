@@ -76,6 +76,7 @@ func (s *Store) Roles(ctx context.Context) ([]Role, error) {
 
 func (s *Store) SaveRole(ctx context.Context, r Role) error {
 	r.Name = strings.TrimSpace(r.Name)
+	r.Department = strings.TrimSpace(r.Department)
 	if err := validateOwner(r.Department, r.Name); err != nil {
 		return err
 	}
@@ -102,7 +103,17 @@ func (s *Store) Activity(ctx context.Context, id, expected, detail string) error
 	if expected != updated {
 		return errors.New("任务已变更，请重新加载")
 	}
-	if err = taskEvent(ctx, tx, id, "activity", detail, 0, "", time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+	kind := "activity"
+	if strings.HasPrefix(detail, "[自动测试通过] ") {
+		kind, detail = "test_result_pass", strings.TrimPrefix(detail, "[自动测试通过] ")
+	} else if strings.HasPrefix(detail, "[自动测试失败] ") {
+		kind, detail = "test_result_fail", strings.TrimPrefix(detail, "[自动测试失败] ")
+	} else if strings.HasPrefix(detail, "[自动测试部分通过] ") {
+		kind, detail = "test_result_partial", strings.TrimPrefix(detail, "[自动测试部分通过] ")
+	} else if strings.HasPrefix(detail, "[自动测试未执行] ") {
+		kind, detail = "test_result_not_run", strings.TrimPrefix(detail, "[自动测试未执行] ")
+	}
+	if err = taskEvent(ctx, tx, id, kind, detail, 0, "", time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
 		return err
 	}
 	return tx.Commit()

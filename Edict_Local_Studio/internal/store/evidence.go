@@ -193,3 +193,36 @@ func (s *Store) RecordVerification(ctx context.Context, id, expected string, ind
 	}
 	return tx.Commit()
 }
+
+// RecordAutomatedTest records an automated test run in the task timeline.
+// It never changes acceptance criteria or task status. Manual verification remains required.
+func (s *Store) RecordAutomatedTest(ctx context.Context, id, expected, detail string, passed bool) error {
+	detail = strings.TrimSpace(detail)
+	if detail == "" {
+		return errors.New("自动测试报告为空")
+	}
+	if len([]rune(detail)) > 200000 {
+		detail = string([]rune(detail)[:200000]) + "\n（报告已截断）"
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var updated, status string
+	if err = tx.QueryRowContext(ctx, "SELECT updated_at,status FROM tasks WHERE id=?", id).Scan(&updated, &status); err != nil {
+		return err
+	}
+	if updated != expected || (status != "in_progress" && status != "review") {
+		return errors.New("任务已变化或尚未开工，请刷新后核对")
+	}
+	kind := "test_result_fail"
+	if passed {
+		kind = "test_result_pass"
+	}
+	stamp := time.Now().UTC().Format(time.RFC3339Nano)
+	if err = taskEvent(ctx, tx, id, kind, detail, 0, "", stamp); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

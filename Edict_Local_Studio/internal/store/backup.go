@@ -19,6 +19,7 @@ const taskFilter = "task_id IN (SELECT id FROM tasks WHERE project_id=?)"
 // Order matters: parent rows must exist before their children.
 var backupTables = []backupTable{
 	{"agent_roles", "0 AND ? IS NOT NULL"},
+	{"ticket_templates", "0 AND ? IS NOT NULL"},
 	{"approval_history", "0 AND ? IS NOT NULL"},
 	{"projects", "id=?"}, {"project_folders", "project_id=?"}, {"documents", "project_id=?"},
 	{"document_versions", "document_id IN (SELECT id FROM documents WHERE project_id=?)"},
@@ -124,8 +125,11 @@ func (s *Store) Restore(ctx context.Context, raw []byte, newName string) error {
 	}
 	_, jobs := data.Tables["text_jobs"]
 	_, attempts := data.Tables["text_attempts"]
-	legacy := !jobs && !attempts && len(data.Tables) == len(backupTables)-2
-	if !legacy && len(data.Tables) != len(backupTables) {
+	_, templates := data.Tables["ticket_templates"]
+	legacyText := !jobs && !attempts && len(data.Tables) == len(backupTables)-3
+	legacyTemplates := !templates && jobs && attempts && len(data.Tables) == len(backupTables)-1
+	legacy := legacyText
+	if !legacy && !legacyTemplates && len(data.Tables) != len(backupTables) {
 		return invalid
 	}
 	copyProject := newName != ""
@@ -156,10 +160,10 @@ func (s *Store) Restore(ctx context.Context, raw []byte, newName string) error {
 	ids := map[string]string{}
 	for _, table := range backupTables {
 		td, ok := data.Tables[table.name]
-		if legacy && (table.name == "text_jobs" || table.name == "text_attempts") {
+		if legacy && (table.name == "text_jobs" || table.name == "text_attempts") || legacyTemplates && table.name == "ticket_templates" {
 			continue
 		}
-		if copyProject && (table.name == "agent_roles" || table.name == "approval_history") && len(td.Rows) > 0 {
+		if copyProject && (table.name == "agent_roles" || table.name == "approval_history" || table.name == "ticket_templates") && len(td.Rows) > 0 {
 			return invalid
 		}
 		if !ok {

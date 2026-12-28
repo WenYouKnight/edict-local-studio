@@ -125,12 +125,12 @@ async function saveDraft(){
    </details>
    <label>角色模板<select :value="role.name" @change="role=new Role(roles.find(r=>r.name===($event.target as HTMLSelectElement).value))"><option v-for="r in roles" :key="r.name" :value="r.name">{{r.department}} · {{r.name}}</option></select></label>
    <details><summary>编辑或新增角色</summary>
-    <label>名称（改名另存）<input v-model.trim="role.name"></label>
-    <label>部门<select v-model="role.department"><option>工程</option><option>质量审核</option><option>内容与文档</option></select></label>
+    <label>名称（同名时更新该角色）<input v-model.trim="role.name"></label>
+    <label>部门<input v-model.trim="role.department" maxlength="80" placeholder="例如：调研、运营或自定义部门"></label>
     <label>输入<textarea v-model.trim="role.inputs"></textarea></label>
     <label>输出格式<textarea v-model.trim="role.outputs"></textarea></label>
     <label>完成条件<textarea v-model.trim="role.done"></textarea></label>
-    <p>工具权限 · 仅生成文本</p>
+    <p>工具权限 · 仅生成文本。角色按名称保存在本机。改成新名称会新增角色，同名会更新角色设置。完整应用备份包含角色配置，单项目包不包含全局角色。</p>
     <button class="button secondary small" @click="perform(saveRole)">保存模板</button>
    </details>
   </aside>

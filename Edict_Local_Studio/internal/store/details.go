@@ -153,7 +153,7 @@ func (s *Store) EditTask(ctx context.Context, id, expected, title, description s
 	}
 	msg := "更新任务资料"
 	if reassigned {
-		msg = "手动派发 · " + d.Department + " / " + d.Owner
+		msg = "派发 · " + d.Department + " / " + d.Owner
 	}
 	if d.Impact == "simple" {
 		msg += " · 常规改动"

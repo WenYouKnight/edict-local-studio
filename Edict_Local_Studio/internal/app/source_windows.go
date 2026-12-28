@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/WenYouKnight/edict-local-studio/internal/store"
@@ -18,10 +19,13 @@ import (
 )
 
 type sourceTree struct {
-	root  *os.Root
-	base  string
-	dirs  map[string]bool
-	files map[string]string
+	root          *os.Root
+	base          string
+	dirs          map[string]bool
+	files         map[string]string
+	stack         map[string]bool
+	stackEvidence map[string][]string
+	nestedModule  bool
 }
 
 var deviceName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$)`)
@@ -49,7 +53,7 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 	}
 	for p := dir; filepath.Dir(p) != p; p = filepath.Dir(p) {
 		st, err := os.Lstat(p)
-		if err != nil || !st.IsDir() || st.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+		if err != nil || !st.IsDir() || st.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 || (p == dir && hiddenOrLinked(st)) {
 			return nil, errors.New("目录不可用或包含链接")
 		}
 	}
@@ -57,7 +61,7 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 	if err != nil {
 		return nil, err
 	}
-	tree := &sourceTree{root: root, dirs: map[string]bool{}, files: map[string]string{}}
+	tree := &sourceTree{root: root, dirs: map[string]bool{}, files: map[string]string{}, stack: map[string]bool{}, stackEvidence: map[string][]string{}}
 	handle, err := root.Open(".")
 	if err != nil {
 		root.Close()
@@ -65,7 +69,7 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 	}
 	tree.base = workspacePath(handle)
 	handle.Close()
-	if tree.base == "" {
+	if tree.base == "" || !strings.EqualFold(strings.TrimPrefix(tree.base, `\\?\`), dir) {
 		root.Close()
 		return nil, errors.New("无法确认工作区位置")
 	}
@@ -87,6 +91,18 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 			}
 			return nil
 		}
+		if name != "." {
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			if hiddenOrLinked(info) {
+				if d.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
+		}
 		if d.IsDir() {
 			switch strings.ToLower(d.Name()) {
 			case "node_modules", "vendor", "dist", "build", "bin", "out", "target", "__pycache__":
@@ -100,7 +116,14 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 			tree.dirs[name] = true
 			return nil
 		}
-		if !d.Type().IsRegular() || (name != "go.mod" && (!sourceName(name) || goOnly && !strings.HasSuffix(name, ".go"))) {
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		if d.Name() == "go.mod" && name != "go.mod" {
+			tree.nestedModule = true
+		}
+		tree.detectStack(name)
+		if name != "go.mod" && (!sourceName(name) || goOnly && !strings.HasSuffix(name, ".go")) {
 			return nil
 		}
 		data, err := tree.read(name)
@@ -108,8 +131,8 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 			return fmt.Errorf("无法安全读取 %s：%w", name, err)
 		}
 		total += len(data)
-		if total > 8<<20 {
-			return errors.New("源码超过 8 MiB，请选择较小目录")
+		if total > 32<<20 {
+			return errors.New("源码超过 32 MiB，请选择较小目录")
 		}
 		tree.files[name] = data
 		return nil
@@ -137,7 +160,12 @@ func (t *sourceTree) read(name string) (string, error) {
 	return string(data), nil
 }
 
-type codeEdit struct{ Path, Before, After string }
+func hiddenOrLinked(info fs.FileInfo) bool {
+	data, ok := info.Sys().(*syscall.Win32FileAttributeData)
+	return !ok || data.FileAttributes&(syscall.FILE_ATTRIBUTE_HIDDEN|syscall.FILE_ATTRIBUTE_REPARSE_POINT) != 0
+}
+
+type codeEdit struct{ Workspace, Path, Before, After string }
 
 func (t *sourceTree) prepare(edits []codeEdit) (map[string]string, error) {
 	if len(edits) > 40 {
@@ -166,6 +194,11 @@ func (t *sourceTree) prepare(edits []codeEdit) (map[string]string, error) {
 			exists = true
 		}
 		if exists {
+			// Models often return LF even when the Windows checkout uses CRLF.
+			if strings.Contains(old, "\r\n") && !strings.Contains(strings.ReplaceAll(old, "\r\n", ""), "\n") {
+				e.Before = strings.ReplaceAll(strings.ReplaceAll(e.Before, "\r\n", "\n"), "\n", "\r\n")
+				e.After = strings.ReplaceAll(strings.ReplaceAll(e.After, "\r\n", "\n"), "\n", "\r\n")
+			}
 			if e.Before == "" || strings.Count(old, e.Before) != 1 {
 				return nil, fmt.Errorf("%s 的替换位置不唯一，请重试", name)
 			}
@@ -189,6 +222,12 @@ func (t *sourceTree) write(name, body string) error {
 		return errors.New("未授权路径")
 	}
 	rel := filepath.FromSlash(name)
+	for dir := filepath.Dir(rel); dir != "."; dir = filepath.Dir(dir) {
+		info, err := t.root.Lstat(dir)
+		if err != nil || !info.IsDir() || hiddenOrLinked(info) {
+			return errors.New("目标目录已变化")
+		}
+	}
 	old, exists := t.files[name]
 	if !exists {
 		f, err := t.root.OpenFile(rel, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)

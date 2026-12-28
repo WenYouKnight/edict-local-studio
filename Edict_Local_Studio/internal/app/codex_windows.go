@@ -38,7 +38,7 @@ func withCodex(ctx context.Context, path, dir string, run func(codexClient) (str
 	scan.Buffer(make([]byte, 4096), 4<<20)
 	c := codexClient{send, scan}
 	var init struct{ UserAgent string }
-	if err = c.call(1, "initialize", map[string]any{"capabilities": map[string]bool{"experimentalApi": true}, "clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.7"}}, &init); err != nil {
+	if err = c.call(1, "initialize", map[string]any{"capabilities": map[string]bool{"experimentalApi": true}, "clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.8"}}, &init); err != nil {
 		return "", err
 	}
 	if init.UserAgent == "" {

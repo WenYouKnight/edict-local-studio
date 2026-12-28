@@ -5,6 +5,12 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+export class TechStackSummary {
+    "folderID": string; "revision": number; "name": string; "stack": string[]; "evidence": string[]; "automaticTest": string; "suggestedCommands": string[];
+    constructor($$source: Partial<TechStackSummary> = {}) { this.folderID=""; this.revision=0; this.name=""; this.stack=[]; this.evidence=[]; this.automaticTest=""; this.suggestedCommands=[]; Object.assign(this,$$source); }
+    static createFrom($$source: any = {}): TechStackSummary { return new TechStackSummary(typeof $$source === 'string' ? JSON.parse($$source) : $$source); }
+}
+
 export class FlowResult {
     "steps": FlowStep[];
     "warnings": string[];

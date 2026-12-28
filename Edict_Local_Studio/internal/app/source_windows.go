@@ -68,8 +68,13 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 		return nil, err
 	}
 	tree.base = workspacePath(handle)
+	selected, openErr := os.Open(dir)
+	sameDirectory := openErr == nil && workspaceDirectory(handle, selected)
+	if selected != nil {
+		selected.Close()
+	}
 	handle.Close()
-	if tree.base == "" || !strings.EqualFold(strings.TrimPrefix(tree.base, `\\?\`), dir) {
+	if tree.base == "" || !sameDirectory {
 		root.Close()
 		return nil, errors.New("无法确认工作区位置")
 	}

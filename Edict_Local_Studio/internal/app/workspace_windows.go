@@ -27,3 +27,16 @@ func workspaceFile(file *os.File, path string) bool {
 	}
 	return strings.EqualFold(workspacePath(file), filepath.Clean(path))
 }
+
+func workspaceDirectory(root, selected *os.File) bool {
+	var rootInfo, selectedInfo windows.ByHandleFileInformation
+	if windows.GetFileInformationByHandle(windows.Handle(root.Fd()), &rootInfo) != nil ||
+		windows.GetFileInformationByHandle(windows.Handle(selected.Fd()), &selectedInfo) != nil {
+		return false
+	}
+	return rootInfo.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0 &&
+		selectedInfo.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0 &&
+		rootInfo.VolumeSerialNumber == selectedInfo.VolumeSerialNumber &&
+		rootInfo.FileIndexHigh == selectedInfo.FileIndexHigh &&
+		rootInfo.FileIndexLow == selectedInfo.FileIndexLow
+}

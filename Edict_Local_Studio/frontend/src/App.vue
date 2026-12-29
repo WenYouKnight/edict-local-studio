@@ -228,6 +228,10 @@ async function loadProjects() {
     const current = projects.value.find(item => item.id === selectedProject.value?.id)
     if (current) await selectProject(current)
     else clearProject()
+  } else {
+    const remembered = localStorage.getItem('edict.selectedProject')
+    const current = projects.value.find(item => item.id === remembered) ?? projects.value[0]
+    if (current) await selectProject(current)
   }
 }
 
@@ -247,6 +251,7 @@ async function selectProject(project: Project) {
     testTaskId.value=''
   }
   selectedProject.value = project
+  localStorage.setItem('edict.selectedProject', project.id)
   const [projectTasks, projectDocuments] = await Promise.all([
     Desk.ListTasks(project.id),
     Desk.ListDocuments(project.id),
@@ -254,6 +259,20 @@ async function selectProject(project: Project) {
   if(selectedProject.value?.id!==project.id)return
   tasks.value = projectTasks ?? []
   documents.value = projectDocuments ?? []
+}
+
+async function continueWork() {
+  const project = selectedProject.value ?? projects.value[0]
+  if (!project) return startNewProject()
+  await selectProject(project)
+  page.value = 'board'
+  const active = tasks.value.find(task => task.status === 'in_progress')
+    ?? tasks.value.find(task => ['needs_info', 'ready', 'blocked'].includes(task.status))
+    ?? tasks.value.find(task => task.status === 'review')
+  if (!active) return newTask()
+  if (active.status === 'in_progress') return openRun(active)
+  if (active.status === 'review') return reviewing.value = active
+  editingTask.value = active
 }
 
 async function refresh() {
@@ -629,7 +648,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
 
         <QuickRun v-if="['overview','board','agents'].includes(page)" :project-id="selectedProject?.id" :project-name="selectedProject?.name" :has-spec="hasSpec" @saved="receiveDocument" @develop="newTask" />
         <template v-if="page === 'overview'">
-          <div class="page-heading"><div><div class="eyebrow">你的个人研发空间</div><h1>早上好，今天继续推进一点点。</h1><p>把想法变成清晰的需求，再按确认过的文档逐步交付。</p></div><button class="button primary" @click="startNewProject"><span>＋</span> 新建项目</button></div>
+          <div class="page-heading"><div><div class="eyebrow">你的个人研发空间</div><h1>早上好，今天继续推进一点点。</h1><p>把想法变成清晰的需求，再按确认过的文档逐步交付。</p></div><div class="topbar-actions"><button class="button secondary" @click="continueWork">{{ projects.length ? '继续推进' : '开始使用' }}</button><button class="button primary" @click="startNewProject"><span>＋</span> 新建项目</button></div></div>
           <div class="summary-grid">
             <article class="summary-card"><div class="summary-top"><span>活跃项目</span><span class="summary-icon blue-icon">▦</span></div><strong>{{ projects.length }}</strong><small>本机管理的项目</small></article>
             <article class="summary-card"><div class="summary-top"><span>待处理任务</span><span class="summary-icon violet-icon">◷</span></div><strong>{{ activeTaskCount }}</strong><small>跨项目任务总数</small></article>

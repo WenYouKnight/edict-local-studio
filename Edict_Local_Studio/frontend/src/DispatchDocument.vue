@@ -65,7 +65,7 @@ async function submit(){
     <label v-if="!editing">一句话描述<textarea rows="4" v-model.trim="brief" required placeholder="例如：增加一个可以导出周报的功能"></textarea></label>
     <button v-if="!editing" type="button" class="text-button" @click="showAdvanced=!showAdvanced">{{showAdvanced?'收起高级选项':'高级选项'}}</button>
     <div v-if="showAdvanced && !editing">
-     <label v-if="models.length">执行模型<select v-model="index"><option :value="-1">跟随 Codex</option><option v-for="(m,i) in models" :key="m.provider" :value="i">{{m.provider}} · {{m.name}}</option></select></label>
+     <label v-if="models.length">执行模型<select v-model="index"><option :value="-1">跟随 CC Switch 当前服务</option><option v-for="(m,i) in models" :key="m.provider" :value="i">{{m.provider}} · {{m.name}}</option></select></label>
      <label>发送预览 · 未读取项目文件<textarea rows="7" v-model.trim="prompt" required></textarea></label>
     </div>
     <label v-else>待保存正文<textarea rows="10" v-model="body"></textarea></label>

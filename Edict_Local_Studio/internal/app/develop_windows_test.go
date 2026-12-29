@@ -115,7 +115,7 @@ func TestCodexLiveDevelopment(t *testing.T) {
 		t.Skip("requires consent for one real coding request on synthetic modules")
 	}
 	s, p, task, keys := sampleDevelopment(t)
-	if s.CCSwitchStatus() != "ready" {
+	if !strings.HasPrefix(s.CCSwitchStatus(), "ready|") {
 		t.Fatal("CC Switch not ready")
 	}
 	calls := 0
@@ -148,7 +148,7 @@ func TestCodexLiveDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if s.CCSwitchStatus() != "ready" {
+	if !strings.HasPrefix(s.CCSwitchStatus(), "ready|") {
 		t.Fatal("CC Switch not ready")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -194,7 +194,7 @@ func TestDevelopmentRepair(t *testing.T) {
 	}
 	s, p, task, keys := sampleDevelopment(t)
 	live := os.Getenv("EDICT_TEST_LIVE_REPAIR") == "once"
-	if live && s.CCSwitchStatus() != "ready" {
+	if live && !strings.HasPrefix(s.CCSwitchStatus(), "ready|") {
 		t.Fatal("CC Switch not ready")
 	}
 	calls := 0

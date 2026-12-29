@@ -23,6 +23,10 @@ function stop(){
  busy.value=false
 }
 const setup=ref('')
+const setupLabel=computed(()=>{
+ const parts=setup.value.split('|')
+ return setup.value.startsWith('ready|')&&parts[1] ? `跟随 CC Switch · ${parts[1]}${parts[2]?' · '+parts[2]:''}` : '跟随 CC Switch 当前服务'
+})
 async function refreshSetup(){
  try{setup.value=await Desk.CCSwitchStatus()}
  catch{setup.value='unknown'}
@@ -77,9 +81,9 @@ async function save(dispatch=false){
    <button v-else class="button primary" :disabled="!prompt||saving||(coding&&!projectId)">{{error?'重试':coding?'起草需求':'执行'}}</button>
   </div>
   <small v-if="busy" role="status">正在执行…</small>
-  <small v-else-if="setup==='install'">未检测到 CC Switch。<button type="button" class="text-button" @click="install">下载安装 CC Switch</button>，在 Codex 页选择供应商并配置模型。</small>
-  <small v-else-if="setup==='configure'">已检测到 CC Switch。请在它的 Codex 页添加供应商、配置模型并启用，切回后自动刷新。</small>
-  <small v-else>{{setup==='ready'?'跟随 CC Switch · Codex':'本机 Codex'}} · 本次仅发送指令</small>
+  <small v-else-if="setup==='install'">未检测到 CC Switch。<button type="button" class="text-button" @click="install">下载安装 CC Switch</button>，选择并启用要使用的服务。</small>
+  <small v-else-if="setup==='configure'">已检测到 CC Switch。请在其中选择并启用要使用的服务，切回后自动刷新。</small>
+  <small v-else>{{setupLabel}} · 本次仅发送指令</small>
   <small v-if="coding">{{projectId?projectName+' · 确认需求后可派发开发，读写前另行授权':'请先选择项目再派发开发任务'}}
    <button v-if="hasSpec" type="button" class="text-button" :disabled="!prompt||busy||saving" @click="emit('develop',prompt)">直接选已有需求</button>
   </small>

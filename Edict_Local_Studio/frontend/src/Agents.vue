@@ -113,7 +113,7 @@ async function saveDraft(){
  <fieldset class="agents" :disabled="busy">
   <aside class="report-editor">
    <strong>Codex App Server</strong><small style="overflow-wrap:anywhere">{{codex||'尚未定位到 Codex CLI'}}</small>
-   <small>快速执行使用当前 Codex 配置，无需先检测或添加 API。</small>
+   <small>快速执行跟随 CC Switch 当前启用的服务，无需重复填写 API Key。不同服务的执行能力可能不同。</small>
    <button class="button secondary" @click="perform(checkCodex)">重新检测并检查登录</button>
    <details><summary>其他 API 连接</summary>
     <label>服务商<select v-model="config.provider" @change="key='';config.endpoint=urls[config.provider];config.name=''"><option v-for="(_,p) in urls" :key="p">{{p}}</option></select></label>

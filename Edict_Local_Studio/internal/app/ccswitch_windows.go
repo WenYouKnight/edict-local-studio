@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"golang.org/x/sys/windows/registry"
@@ -51,14 +52,67 @@ func switchInstalled() bool {
 	return false
 }
 
+type ccSwitchInfo struct {
+	status   string
+	tool     string
+	provider string
+	codex    bool
+}
+
+func providerValue(raw json.RawMessage) string {
+	var value string
+	if json.Unmarshal(raw, &value) == nil {
+		return strings.TrimSpace(value)
+	}
+	var object map[string]any
+	if json.Unmarshal(raw, &object) != nil {
+		return ""
+	}
+	for _, key := range []string{"name", "id", "provider", "slug"} {
+		if value, ok := object[key].(string); ok && strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
+}
+
+func readCurrentProvider(data []byte) (tool, provider string) {
+	var settings map[string]json.RawMessage
+	if json.Unmarshal(data, &settings) != nil {
+		return "", ""
+	}
+	keys := make([]string, 0, len(settings))
+	for key := range settings {
+		if key == "currentProvider" || strings.HasPrefix(key, "currentProvider") {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		value := providerValue(settings[key])
+		if value == "" {
+			continue
+		}
+		tool = strings.TrimPrefix(key, "currentProvider")
+		if tool == "" {
+			tool = "通用服务"
+		}
+		return tool, value
+	}
+	return "", ""
+}
+
 func switchSetup(installed bool, settingsPath, configPath string) string {
 	if !installed {
 		return "install"
 	}
 	data, err := os.ReadFile(settingsPath)
-	var settings struct{ CurrentProviderCodex string }
-	if err != nil || json.Unmarshal(data, &settings) != nil || strings.TrimSpace(settings.CurrentProviderCodex) == "" {
+	tool, _ := readCurrentProvider(data)
+	if err != nil || tool == "" {
 		return "configure"
+	}
+	if !strings.EqualFold(tool, "Codex") {
+		return "ready"
 	}
 	info, err := os.Stat(configPath)
 	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
@@ -76,5 +130,33 @@ func (s *Service) CCSwitchStatus() string {
 	if codexHome == "" {
 		codexHome = filepath.Join(home, ".codex")
 	}
-	return switchSetup(switchInstalled(), filepath.Join(home, ".cc-switch", "settings.json"), filepath.Join(codexHome, "config.toml"))
+	settingsPath := filepath.Join(home, ".cc-switch", "settings.json")
+	configPath := filepath.Join(codexHome, "config.toml")
+	if !switchInstalled() {
+		return "install"
+	}
+	data, err := os.ReadFile(settingsPath)
+	tool, provider := readCurrentProvider(data)
+	if err != nil || tool == "" || provider == "" {
+		return "configure"
+	}
+	if strings.EqualFold(tool, "Codex") {
+		info, statErr := os.Stat(configPath)
+		if statErr != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return "configure"
+		}
+	}
+	return "ready|" + tool + "|" + provider
+}
+
+func (s *Service) ccSwitchInfo() ccSwitchInfo {
+	status := s.CCSwitchStatus()
+	if status == "install" || status == "configure" {
+		return ccSwitchInfo{status: status}
+	}
+	parts := strings.SplitN(status, "|", 3)
+	if len(parts) < 3 {
+		return ccSwitchInfo{status: status, tool: "通用服务", codex: true}
+	}
+	return ccSwitchInfo{status: parts[0], tool: parts[1], provider: parts[2], codex: strings.EqualFold(parts[1], "Codex")}
 }

@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -31,13 +32,28 @@ func TestSwitchSetup(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(true, "configure")
+	if err := os.WriteFile(settings, []byte(`{"currentProviderClaude":"claude"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(true, "ready")
+}
+
+func TestReadCurrentProvider(t *testing.T) {
+	tool, provider := readCurrentProvider([]byte(`{"currentProviderClaude":"claude-3","currentProviderCodex":"gpt"}`))
+	if tool != "Claude" || provider != "claude-3" {
+		t.Fatalf("got %q/%q", tool, provider)
+	}
+	tool, provider = readCurrentProvider([]byte(`{"currentProvider":{"name":"兼容服务","id":"local"}}`))
+	if tool != "通用服务" || provider != "兼容服务" {
+		t.Fatalf("object got %q/%q", tool, provider)
+	}
 }
 
 func TestLocalSwitch(t *testing.T) {
 	if os.Getenv("EDICT_TEST_SWITCH") != "1" {
 		t.Skip("local CC Switch installation")
 	}
-	if got := new(Service).CCSwitchStatus(); got != "ready" {
+	if got := new(Service).CCSwitchStatus(); !strings.HasPrefix(got, "ready|") {
 		t.Fatalf("local setup: %s", got)
 	}
 }

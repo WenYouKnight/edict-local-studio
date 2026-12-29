@@ -38,7 +38,7 @@ func withCodex(ctx context.Context, path, dir string, run func(codexClient) (str
 	scan.Buffer(make([]byte, 4096), 4<<20)
 	c := codexClient{send, scan}
 	var init struct{ UserAgent string }
-	if err = c.call(1, "initialize", map[string]any{"capabilities": map[string]bool{"experimentalApi": true}, "clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.8"}}, &init); err != nil {
+	if err = c.call(1, "initialize", map[string]any{"capabilities": map[string]bool{"experimentalApi": true}, "clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.9"}}, &init); err != nil {
 		return "", err
 	}
 	if init.UserAgent == "" {
@@ -190,17 +190,22 @@ func (s *Service) RunCodex(ctx context.Context, prompt string) (string, error) {
 	if strings.TrimSpace(prompt) == "" || len(prompt) > 256<<10 {
 		return "", errors.New("请输入 256 KiB 以内的指令")
 	}
+	switchInfo := s.ccSwitchInfo()
+	switch switchInfo.status {
+	case "install":
+		return "", errors.New("未检测到 CC Switch，请先安装并启用要使用的服务")
+	case "configure":
+		return "", errors.New("请先在 CC Switch 中选择并启用服务。工作台不会复制或要求再次填写它的 API Key")
+	case "ready":
+		if !switchInfo.codex {
+			return "", errors.New("当前 CC Switch 已启用「" + switchInfo.tool + " · " + switchInfo.provider + "」，工作台暂未提供该服务的 Codex 执行适配器。请在高级设置中选择已配置的文本模型，或切换 CC Switch 到 Codex 服务")
+		}
+	}
 	path := findCodex()
 	if path == "" {
 		return "", errors.New("未找到本机 Codex，请安装桌面版后重试")
 	}
-	notice := "沿用 CC Switch 为本机 Codex 设置的当前服务。"
-	switch s.CCSwitchStatus() {
-	case "install":
-		notice = "未检测到 CC Switch，建议先安装并配置 Codex 模型。允许本次直接使用本机 Codex 默认配置吗？"
-	case "configure":
-		notice = "请先在 CC Switch 的 Codex 页启用供应商并配置模型。允许本次直接使用本机 Codex 默认配置吗？"
-	}
+	notice := "沿用 CC Switch 当前启用的 Codex 服务「" + switchInfo.provider + "」。"
 	if !s.consent(ctx, "交给 Codex 执行", path, notice+"\n将输入内容发送给当前模型，可能消耗额度。只处理文本，禁止工具和项目访问。") {
 		return "", errors.New("已取消发送")
 	}

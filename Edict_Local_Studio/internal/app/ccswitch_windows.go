@@ -87,7 +87,14 @@ func readCurrentProvider(data []byte) (tool, provider string) {
 			keys = append(keys, key)
 		}
 	}
-	sort.Strings(keys)
+	// CC Switch keeps one current provider per tool. The workbench's supported
+	// execution adapter is Codex, so prefer its provider when both Codex and
+	// Claude have independently selected providers.
+	sort.SliceStable(keys, func(i, j int) bool {
+		iCodex := strings.EqualFold(strings.TrimPrefix(keys[i], "currentProvider"), "Codex")
+		jCodex := strings.EqualFold(strings.TrimPrefix(keys[j], "currentProvider"), "Codex")
+		return iCodex && !jCodex
+	})
 	for _, key := range keys {
 		value := providerValue(settings[key])
 		if value == "" {

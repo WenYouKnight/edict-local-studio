@@ -1,11 +1,18 @@
 package app
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
+	"github.com/google/uuid"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"html"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -105,6 +112,98 @@ func (s *Service) ListDocuments(ctx context.Context, id string) ([]store.Documen
 // CreateDocument creates a draft specification.
 func (s *Service) CreateDocument(ctx context.Context, projectID, title, kind, body string) (store.Document, error) {
 	return s.store.CreateDocument(ctx, projectID, title, kind, body)
+}
+
+// SaveAttachment stores an approved local attachment and its optional extracted text.
+func (s *Service) SaveAttachment(ctx context.Context, projectID, name, mimeType, dataBase64, extractedText string) (store.Attachment, error) {
+	if len(dataBase64) > 3*1024*1024 {
+		return store.Attachment{}, errors.New("附件超过 2 MiB")
+	}
+	data, err := base64.StdEncoding.DecodeString(dataBase64)
+	if err != nil {
+		return store.Attachment{}, errors.New("附件内容无效")
+	}
+	if len(data) > 2*1024*1024 {
+		return store.Attachment{}, errors.New("附件超过 2 MiB")
+	}
+	if strings.TrimSpace(extractedText) == "" {
+		extractedText = extractAttachmentText(name, data)
+	}
+	projectID = strings.TrimSpace(projectID)
+	if projectID == "" {
+		return store.Attachment{}, errors.New("项目不能为空")
+	}
+	dir := filepath.Join(s.dataDir, "attachments", projectID)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return store.Attachment{}, err
+	}
+	path := filepath.Join(dir, uuid.NewString()+".bin")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return store.Attachment{}, err
+	}
+	a, err := s.store.SaveAttachment(ctx, projectID, name, mimeType, path, extractedText, int64(len(data)))
+	if err != nil {
+		_ = os.Remove(path)
+		return store.Attachment{}, err
+	}
+	return a, nil
+}
+
+func extractAttachmentText(name string, data []byte) string {
+	ext := strings.ToLower(filepath.Ext(name))
+	switch ext {
+	case ".docx":
+		z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		if err != nil {
+			return ""
+		}
+		var out strings.Builder
+		for _, f := range z.File {
+			if f.Name != "word/document.xml" {
+				continue
+			}
+			r, err := f.Open()
+			if err != nil {
+				return ""
+			}
+			b, err := io.ReadAll(io.LimitReader(r, 2<<20))
+			_ = r.Close()
+			if err != nil {
+				return ""
+			}
+			t := regexp.MustCompile(`<[^>]+>`).ReplaceAllString(string(b), " ")
+			out.WriteString(html.UnescapeString(t))
+		}
+		return strings.TrimSpace(out.String())
+	case ".pdf":
+		matches := regexp.MustCompile(`\(([^()]*)\)`).FindAllSubmatch(data, -1)
+		parts := make([]string, 0, len(matches))
+		for _, m := range matches {
+			if len(m) > 1 {
+				parts = append(parts, string(m[1]))
+			}
+		}
+		return strings.TrimSpace(strings.Join(parts, " "))
+	default:
+		return ""
+	}
+}
+
+// ListAttachments returns local attachments registered for a project.
+func (s *Service) ListAttachments(ctx context.Context, projectID string) ([]store.Attachment, error) {
+	return s.store.ListAttachments(ctx, projectID)
+}
+
+// DeleteAttachment removes a project attachment and its local file.
+func (s *Service) DeleteAttachment(ctx context.Context, projectID, id string) error {
+	path, err := s.store.DeleteAttachment(ctx, projectID, id)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 // ConfirmDocument confirms a document after checking its required sections.

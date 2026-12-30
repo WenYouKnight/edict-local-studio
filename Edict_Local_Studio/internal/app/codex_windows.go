@@ -2,9 +2,11 @@ package app
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -17,10 +19,16 @@ type codexClient struct {
 	scan *bufio.Scanner
 }
 
+type codexImage struct {
+	Path string
+}
+
 func withCodex(ctx context.Context, path, dir string, run func(codexClient) (string, error)) (string, error) {
 	cmd := exec.CommandContext(ctx, path, "app-server", "--stdio")
 	cmd.Dir = dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return "", err
@@ -39,6 +47,9 @@ func withCodex(ctx context.Context, path, dir string, run func(codexClient) (str
 	c := codexClient{send, scan}
 	var init struct{ UserAgent string }
 	if err = c.call(1, "initialize", map[string]any{"capabilities": map[string]bool{"experimentalApi": true}, "clientInfo": map[string]string{"name": "edict_local_studio", "version": "0.6.9"}}, &init); err != nil {
+		if stderr.Len() > 0 {
+			return "", fmt.Errorf("%w · App Server：%s", err, strings.TrimSpace(stderr.String()))
+		}
 		return "", err
 	}
 	if init.UserAgent == "" {
@@ -47,7 +58,11 @@ func withCodex(ctx context.Context, path, dir string, run func(codexClient) (str
 	if err = send.Encode(map[string]string{"method": "initialized"}); err != nil {
 		return "", err
 	}
-	return run(c)
+	result, err := run(c)
+	if err != nil && stderr.Len() > 0 {
+		return "", fmt.Errorf("%w · App Server：%s", err, strings.TrimSpace(stderr.String()))
+	}
+	return result, err
 }
 
 func (c codexClient) call(id int, method string, params any, dst any) error {
@@ -135,9 +150,15 @@ func (c codexClient) startThread(instructions string) (string, error) {
 	return r.Thread.ID, nil
 }
 
-func (c codexClient) turn(thread, prompt string) (string, error) {
+func (c codexClient) turn(thread, prompt string, images ...codexImage) (string, error) {
 	var start struct{ Turn struct{ ID string } }
-	err := c.call(3, "turn/start", map[string]any{"threadId": thread, "input": []any{map[string]string{"type": "text", "text": prompt}}}, &start)
+	input := []any{map[string]string{"type": "text", "text": prompt}}
+	for _, image := range images {
+		if strings.TrimSpace(image.Path) != "" {
+			input = append(input, map[string]string{"type": "localImage", "path": image.Path})
+		}
+	}
+	err := c.call(3, "turn/start", map[string]any{"threadId": thread, "input": input}, &start)
 	if err != nil {
 		return "", err
 	}
@@ -187,6 +208,54 @@ func (c codexClient) turn(thread, prompt string) (string, error) {
 }
 
 func (s *Service) RunCodex(ctx context.Context, prompt string) (string, error) {
+	return s.runCodex(ctx, prompt, nil)
+}
+
+// RunCodexWithAttachments sends approved image attachments from the selected project to the current CC Switch service.
+func (s *Service) RunCodexWithAttachments(ctx context.Context, prompt, projectID string, attachmentIDs []string) (string, error) {
+	images, err := s.imageInputs(ctx, projectID, attachmentIDs)
+	if err != nil {
+		return "", err
+	}
+	return s.runCodex(ctx, prompt, images)
+}
+
+func (s *Service) imageInputs(ctx context.Context, projectID string, ids []string) ([]codexImage, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	allowed := map[string]bool{}
+	for _, id := range ids {
+		if strings.TrimSpace(id) != "" {
+			allowed[strings.TrimSpace(id)] = true
+		}
+	}
+	attachments, err := s.store.ListAttachments(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	images := make([]codexImage, 0, len(allowed))
+	found := make(map[string]bool, len(allowed))
+	for _, attachment := range attachments {
+		if !allowed[attachment.ID] {
+			continue
+		}
+		found[attachment.ID] = true
+		if !strings.HasPrefix(strings.ToLower(attachment.MimeType), "image/") {
+			continue
+		}
+		if _, err := os.Stat(attachment.StoragePath); err != nil {
+			return nil, errors.New("图片附件文件不存在：" + attachment.Name)
+		}
+		images = append(images, codexImage{Path: attachment.StoragePath})
+	}
+	if len(found) != len(allowed) {
+		return nil, errors.New("部分附件不属于当前项目或已被移除，请刷新附件清单后重试")
+	}
+	return images, nil
+}
+
+func (s *Service) runCodex(ctx context.Context, prompt string, images []codexImage) (string, error) {
 	if strings.TrimSpace(prompt) == "" || len(prompt) > 256<<10 {
 		return "", errors.New("请输入 256 KiB 以内的指令")
 	}
@@ -198,7 +267,7 @@ func (s *Service) RunCodex(ctx context.Context, prompt string) (string, error) {
 		return "", errors.New("请先在 CC Switch 中选择并启用服务。工作台不会复制或要求再次填写它的 API Key")
 	case "ready":
 		if !switchInfo.codex {
-			return "", errors.New("当前 CC Switch 已启用「" + switchInfo.tool + " · " + switchInfo.provider + "」，工作台暂未提供该服务的 Codex 执行适配器。请在高级设置中选择已配置的文本模型，或切换 CC Switch 到 Codex 服务")
+			return "", errors.New("当前 CC Switch 已启用「" + switchInfo.tool + " · " + switchInfo.provider + "」，工作台暂未提供该服务的执行适配器。请在 CC Switch 中切换到已支持的服务后重试")
 		}
 	}
 	path := findCodex()
@@ -206,7 +275,11 @@ func (s *Service) RunCodex(ctx context.Context, prompt string) (string, error) {
 		return "", errors.New("未找到本机 Codex，请安装桌面版后重试")
 	}
 	notice := "沿用 CC Switch 当前启用的 Codex 服务「" + switchInfo.provider + "」。"
-	if !s.consent(ctx, "交给 Codex 执行", path, notice+"\n将输入内容发送给当前模型，可能消耗额度。只处理文本，禁止工具和项目访问。") {
+	mediaNotice := "只处理文本，禁止工具和项目访问。"
+	if len(images) > 0 {
+		mediaNotice = fmt.Sprintf("将同时发送 %d 个已确认的本地图片附件，禁止工具和项目访问。", len(images))
+	}
+	if !s.consent(ctx, "交给 Codex 执行", path, notice+"\n将输入内容发送给当前模型，可能消耗额度。"+mediaNotice) {
 		return "", errors.New("已取消发送")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
@@ -225,7 +298,7 @@ func (s *Service) RunCodex(ctx context.Context, prompt string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return c.turn(id, prompt)
+		return c.turn(id, prompt, images...)
 	})
 	if ctx.Err() != nil {
 		return "", errors.New("执行已停止或超时，可重试")

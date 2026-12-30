@@ -40,12 +40,19 @@ func TestSwitchSetup(t *testing.T) {
 
 func TestReadCurrentProvider(t *testing.T) {
 	tool, provider := readCurrentProvider([]byte(`{"currentProviderClaude":"claude-3","currentProviderCodex":"gpt"}`))
-	if tool != "Claude" || provider != "claude-3" {
+	if tool != "Codex" || provider != "gpt" {
 		t.Fatalf("got %q/%q", tool, provider)
 	}
 	tool, provider = readCurrentProvider([]byte(`{"currentProvider":{"name":"兼容服务","id":"local"}}`))
 	if tool != "通用服务" || provider != "兼容服务" {
 		t.Fatalf("object got %q/%q", tool, provider)
+	}
+}
+
+func TestReadCurrentProviderPrefersCodexWhenMultipleToolsAreConfigured(t *testing.T) {
+	tool, provider := readCurrentProvider([]byte(`{"currentProviderClaude":"claude","currentProviderCodex":"gpt2"}`))
+	if tool != "Codex" || provider != "gpt2" {
+		t.Fatalf("got %q/%q, want Codex/gpt2", tool, provider)
 	}
 }
 

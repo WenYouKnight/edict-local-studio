@@ -13,6 +13,20 @@ import * as store$0 from "../store/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function SaveAttachment(projectID: string, name: string, mimeType: string, dataBase64: string, extractedText: string): $CancellablePromise<store$0.Attachment> {
+    return $Call.ByID(4048409620, projectID, name, mimeType, dataBase64, extractedText).then(($result: any) => store$0.Attachment.createFrom($result));
+}
+
+export function ListAttachments(projectID: string): $CancellablePromise<store$0.Attachment[]> {
+    return $Call.ByID(3622574126, projectID).then(($result: any) => $Create.Array(store$0.Attachment.createFrom)($result));
+}
+export function DeleteAttachment(projectID: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2680048170, projectID, id);
+}
+export function RunCodexWithAttachments(prompt: string, projectID: string, attachmentIDs: string[]): $CancellablePromise<string> {
+    return $Call.ByID(3657865106, prompt, projectID, attachmentIDs);
+}
+
 export function AddJob(id: string, version: number, goal: string, deps: number[]): $CancellablePromise<void> {
     return $Call.ByID(1941478214, id, version, goal, deps);
 }

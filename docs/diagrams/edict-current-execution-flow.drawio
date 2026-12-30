@@ -1,0 +1,83 @@
+<mxfile host="app.diagrams.net" modified="2026-12-30T00:00:00.000Z" agent="Edict Local Studio" version="24.7.17">
+  <diagram id="edict-current-flow" name="当前执行流程">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="start" value="用户提出项目目标" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="40" y="300" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="draft_req" value="中书：AI 起草需求文档\n目标、范围、验收、待决策" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="240" y="280" width="190" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="draft_design" value="需要架构/接口/数据改动？\nAI 起草技术设计" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="480" y="275" width="180" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="design_doc" value="形成技术设计草稿" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="710" y="180" width="170" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="review" value="门下：独立审议\n目标一致性、必要性、边界、遗漏、冲突、验收" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="710" y="300" width="210" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="review_ok" value="审议通过？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="980" y="295" width="150" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="revise" value="退回：保留理由\n修改草稿后再次审议" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="960" y="500" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="confirm" value="用户查看、编辑并确认文档版本" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="300" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="attachments" value="附件可选\n本地保存、逐项勾选\n发送前确认清单" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="150" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="dispatch" value="尚书：拆分任务并派发\n绑定已确认需求/设计版本" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="1430" y="300" width="210" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="scope" value="逐目录授权\n启动目录、只读/读写范围" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="1690" y="300" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="provider" value="读取 CC Switch 当前启用服务\n沿用其配置，不重复填写 Key" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="240" y="120" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="codex" value="Codex App Server 执行\n受限工作区内修改代码" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="1930" y="300" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="test" value="自动测试闭环\n记录测试报告与差异" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="2170" y="300" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="passed" value="测试通过？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="2410" y="295" width="150" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="repair" value="失败：记录诊断\n用户授权后有限重试修复" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="2390" y="500" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="accept" value="用户验收\n生成交付记录/发布说明" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="2650" y="300" width="190" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="end" value="完成" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="2890" y="315" width="130" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="start" target="provider" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e2" edge="1" parent="1" source="draft_req" target="draft_design" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e3" value="是" edge="1" parent="1" source="draft_design" target="design_doc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e4" value="否" edge="1" parent="1" source="draft_design" target="review" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e5" edge="1" parent="1" source="design_doc" target="review" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e6" edge="1" parent="1" source="review" target="review_ok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e7" value="退回" edge="1" parent="1" source="review_ok" target="revise" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e8" value="重新审议" edge="1" parent="1" source="revise" target="review" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e9" value="通过" edge="1" parent="1" source="review_ok" target="confirm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e10" edge="1" parent="1" source="confirm" target="dispatch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e11" edge="1" parent="1" source="attachments" target="confirm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e12" edge="1" parent="1" source="dispatch" target="scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e13" edge="1" parent="1" source="provider" target="draft_req" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e14" edge="1" parent="1" source="scope" target="codex" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e15" edge="1" parent="1" source="codex" target="test" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e16" edge="1" parent="1" source="test" target="passed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e17" value="失败" edge="1" parent="1" source="passed" target="repair" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e18" value="有限重试" edge="1" parent="1" source="repair" target="codex" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e19" value="通过" edge="1" parent="1" source="passed" target="accept" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />
+        <mxCell id="e20" edge="1" parent="1" source="accept" target="end" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" />`r`n        <mxCell id="e21" value="可选附件" edge="1" parent="1" source="start" target="attachments" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" /></root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

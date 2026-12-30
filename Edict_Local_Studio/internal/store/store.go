@@ -189,6 +189,12 @@ CREATE TABLE IF NOT EXISTS weekly_reports (
 	updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS weekly_reports_date_idx ON weekly_reports(start_date DESC, created_at DESC);
+CREATE TABLE IF NOT EXISTS attachments (
+ id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, mime_type TEXT NOT NULL, size INTEGER NOT NULL, storage_path TEXT NOT NULL,
+ extracted_text TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS attachments_project_idx ON attachments(project_id, created_at DESC);
 `
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("migrate database: %w", err)

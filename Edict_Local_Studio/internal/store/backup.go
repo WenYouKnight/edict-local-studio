@@ -21,7 +21,7 @@ var backupTables = []backupTable{
 	{"agent_roles", "0 AND ? IS NOT NULL"},
 	{"ticket_templates", "0 AND ? IS NOT NULL"},
 	{"approval_history", "0 AND ? IS NOT NULL"},
-	{"projects", "id=?"}, {"project_folders", "project_id=?"}, {"documents", "project_id=?"},
+	{"projects", "id=?"}, {"attachments", "project_id=?"}, {"project_folders", "project_id=?"}, {"documents", "project_id=?"},
 	{"document_versions", "document_id IN (SELECT id FROM documents WHERE project_id=?)"},
 	{"tasks", "project_id=?"}, {"task_details", taskFilter}, {"task_owners", taskFilter},
 	{"flow_links", "project_id=?"},
@@ -126,10 +126,12 @@ func (s *Store) Restore(ctx context.Context, raw []byte, newName string) error {
 	_, jobs := data.Tables["text_jobs"]
 	_, attempts := data.Tables["text_attempts"]
 	_, templates := data.Tables["ticket_templates"]
-	legacyText := !jobs && !attempts && len(data.Tables) == len(backupTables)-3
-	legacyTemplates := !templates && jobs && attempts && len(data.Tables) == len(backupTables)-1
+	_, attachments := data.Tables["attachments"]
+	legacyText := !jobs && !attempts && len(data.Tables) == len(backupTables)-4
+	legacyTemplates := !templates && jobs && attempts && len(data.Tables) == len(backupTables)-2
+	legacyAttachments := !attachments && len(data.Tables) == len(backupTables)-1
 	legacy := legacyText
-	if !legacy && !legacyTemplates && len(data.Tables) != len(backupTables) {
+	if !legacy && !legacyTemplates && !legacyAttachments && len(data.Tables) != len(backupTables) {
 		return invalid
 	}
 	copyProject := newName != ""
@@ -161,6 +163,9 @@ func (s *Store) Restore(ctx context.Context, raw []byte, newName string) error {
 	for _, table := range backupTables {
 		td, ok := data.Tables[table.name]
 		if legacy && (table.name == "text_jobs" || table.name == "text_attempts") || legacyTemplates && table.name == "ticket_templates" {
+			continue
+		}
+		if table.name == "attachments" && legacyAttachments {
 			continue
 		}
 		if copyProject && (table.name == "agent_roles" || table.name == "approval_history" || table.name == "ticket_templates") && len(td.Rows) > 0 {

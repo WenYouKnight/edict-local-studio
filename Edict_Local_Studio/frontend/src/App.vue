@@ -413,7 +413,6 @@ async function createProject() {
   if (!projectName.value.trim()) return setMessage('请先填写项目名称')
   const isEditing = Boolean(editingProject.value)
   const initialName = projectName.value.trim()
-  const initialGoal = projectGoal.value.trim()
   busy.value = true
   try {
     const project = await Desk.SaveProject({
@@ -423,11 +422,6 @@ async function createProject() {
     })
     await loadProjects()
     await selectProject(project)
-    if (!isEditing && initialGoal) {
-      const initialBody = ['# 目标与背景', initialGoal, '', '# 范围与约束', '请补充本次工作的范围、限制和不包含内容。', '', '# 预期行为', '请补充用户能够看到或验证的行为。', '', '# 验收标准', '请逐条补充可检查的完成条件。'].join('\n')
-      const draft = await Desk.CreateDocument(project.id, initialName + ' · 初始需求', '需求规格', initialBody)
-      documents.value = [draft, ...documents.value.filter(item => item.id !== draft.id || item.version !== draft.version)]
-    }
     page.value = 'board'
     projectName.value = ''
     projectDescription.value = ''
@@ -870,7 +864,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
     @configure="configuring=true" />
   <div v-if="configuring" class="modal-backdrop">
     <div class="modal-card document-modal">
-      <div class="modal-header"><h2>模型设置</h2><button class="close-button" @click="configuring=false;dispatcher?.reloadModels()">×</button></div>
+      <div class="modal-header"><h2>服务设置</h2><button class="close-button" @click="configuring=false">×</button></div>
       <Agents :project-id="selectedProject?.id" :tasks="tasks" :documents="documents" :codex="codex" @detected="codex=$event" />
     </div>
   </div>

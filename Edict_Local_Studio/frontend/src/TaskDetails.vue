@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import {computed,ref,watch} from 'vue'
 import {EditTask,CreateDocument,ConfirmDocument,CreateTask,RebindTaskDocument,UpdateTaskStatus,Models,RunCodex,AskModel} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/app/service'
 import type {Model} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/app/models'
 import {nextStep} from './taskStart'
@@ -19,6 +19,12 @@ const specs=computed(()=>props.documents.filter(d=>d.projectId===props.task.proj
  (d.status==='confirmed'||(d.status==='draft'&&!props.documents.some(x=>x.id===d.id&&x.version>d.version)))))
 const spec=computed(()=>specs.value.find(d=>d.id+':'+d.version===specKey.value))
 const missing=computed(()=>nextStep(spec.value?.status==='confirmed',{...details.value,designId:design.value?.id||''}))
+const hasRequirements=computed(()=>specs.value.length>0)
+const autoImpact=computed(()=>{
+ const text=(title.value+'\n'+description.value).toLowerCase()
+ return /架构|接口|api|数据库|数据结构|迁移|schema|协议|依赖|路由/.test(text)?'design':'simple'
+})
+watch(autoImpact,value=>{ details.value.impact=value },{immediate:true})
 function selectDraft(doc:Document){
  specKey.value=doc.id+':'+doc.version
  if(!title.value)title.value=doc.title
@@ -103,9 +109,9 @@ async function save(start=false){
    if(!window.confirm('更换任务需求为「'+doc.title+'」v'+doc.version+'？更换后须重新验证。'))return
    current.value=await RebindTaskDocument(current.value.id,doc.id,doc.version)
   }
+  details.value.impact=autoImpact.value
   const selected=details.value.impact==='design'?design.value:null
-  const owner=start&&direct&&!details.value.department&&!details.value.owner?{department:'工程',owner:'开发'}:{}
-  await EditTask(current.value.id,current.value.updatedAt,title.value,description.value,{...details.value,...owner,designId:selected?.id||'',designVersion:selected?.version||0})
+  await EditTask(current.value.id,current.value.updatedAt,title.value,description.value,{...details.value,department:'',owner:'',designId:selected?.id||'',designVersion:selected?.version||0})
   edited=true
   if(start)await UpdateTaskStatus(current.value.id,'in_progress')
   emit('saved',start?'任务已移至开发中':'任务已保存',start?current.value.id:undefined,direct)
@@ -118,32 +124,24 @@ async function save(start=false){
 <template>
  <form @submit.prevent="save()">
   <fieldset :disabled="busy || task.status==='done'">
-   <p v-if="direct" class="modal-note">开工时默认派发给工程部门的开发角色。单目录项目将直接请求本次编码授权，多目录项目可先选范围。</p>
+   <p v-if="direct" class="modal-note">你直接使用当前工作台推进任务。开工前会自动检查需求、设计和工作区授权。</p>
    <label>任务标题<input required v-model.trim="title" maxlength="200" placeholder="要完成什么？"></label>
-   <label>需求文档<select v-model="specKey">
+   <label v-if="hasRequirements">需求文档<select v-model="specKey">
     <option value="" :disabled="!!current.documentId">选择已有需求</option>
     <option v-for="d in specs" :key="d.id+':'+d.version" :value="d.id+':'+d.version">{{d.title}} · v{{d.version}}{{d.status==='draft'?'（待确认）':''}}</option>
    </select></label>
-   <button v-if="task.status!=='done'" class="text-button" type="button" @click="emit('dispatch',title,description)">撰写或派发新需求</button>
+   <p v-else class="modal-note">当前项目还没有需求文档，请先编写需求文档。</p>
+   <button v-if="task.status!=='done' && !hasRequirements" class="text-button" type="button" @click="emit('dispatch',title,description)">编写需求文档</button>
    <div v-if="spec?.status==='draft'">
     <pre>{{spec.body}}</pre>
     <button class="button secondary small" type="button" :disabled="busy" @click="confirmSpec(spec)">{{specReviewing?'门下审议中…':'提交门下审议并确认'}}</button>
     <details v-if="specReviewText" open><summary>门下省审议结果</summary><pre>{{specReviewText}}</pre></details>
    </div>
    <details v-else-if="spec"><summary>查看需求正文</summary><pre>{{spec.body}}</pre></details>
-   <label>改动范围</label>
-   <div class="scope">
-    <button type="button" :aria-pressed="details.impact==='simple'" @click="details.impact='simple'">常规改动</button>
-    <button type="button" :aria-pressed="details.impact==='design'" @click="details.impact='design'">架构、接口、数据结构或迁移</button>
-   </div>
+   <p class="modal-note">改动范围由工作台根据任务内容自动判断，需要技术设计时会提示补齐。</p>
    <details :open="!!task.details.question">
    <summary>更多设置</summary>
    <label>说明<textarea v-model="description" rows="2"></textarea></label>
-   <div class="fields">
-    <label>手动派发<select v-model="details.department"><option value="">未派发</option><option>工程</option><option>质量审核</option><option>内容与文档</option></select></label>
-    <label>负责人<input v-model.trim="details.owner" placeholder="派发时填写姓名"></label>
-   </div>
-   <span>派发须满足开工条件，改派后重新开工验证。仅记录分工，不启动 AI。</span>
    <div class="fields">
     <label>优先级<select v-model="details.priority"><option>标准</option><option>高</option><option>低</option></select></label>
     <label>标签<input v-model.trim="details.tags" placeholder="登录、前端"></label>
@@ -174,7 +172,7 @@ async function save(start=false){
   <div v-if="task.status!=='done'" class="modal-actions">
    <button class="button secondary" :disabled="busy || (writing && details.impact==='design') || spec?.status==='draft'">保存任务</button>
    <template v-if="['needs_info','ready','blocked'].includes(task.status)">
-    <button type="button" class="button primary" :disabled="busy || !!missing || !title || (writing && details.impact==='design')" @click="save(true)">{{missing || (direct?'派发并开始开发':task.status==='blocked'?'解除阻塞并开工':'开始开发')}}</button>
+    <button type="button" class="button primary" :disabled="busy || !!missing || !title || (writing && details.impact==='design')" @click="save(true)">{{missing || (direct?'开始开发':task.status==='blocked'?'解除阻塞并开工':'开始开发')}}</button>
    </template>
   </div>
  </form>

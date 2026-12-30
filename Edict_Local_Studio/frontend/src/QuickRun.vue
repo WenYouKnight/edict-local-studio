@@ -92,7 +92,7 @@ async function removeAttachment(index:number){
  attachments.value.splice(index,1)
  persistAttachments()
 }
-async function save(dispatch=false){
+async function save(startDevelopment=false){
  if(!props.projectId||saving.value||!answer.value?.trim())return
  saving.value=true
  error.value=''
@@ -112,7 +112,7 @@ async function save(dispatch=false){
   const doc=await Desk.CreateDocument(props.projectId,Array.from(prompt.value).slice(0,60).join(''),'需求规格',answer.value)
   if(doc.projectId!==props.projectId)return
    answer.value=null;reviewText.value='';reviewPassed.value=false
-  if(dispatch)emit('develop',prompt.value,doc)
+  if(startDevelopment)emit('develop',prompt.value,doc)
   else emit('saved',doc)
  }catch(e){error.value=String(e)}
  finally{saving.value=false}
@@ -134,7 +134,7 @@ async function save(dispatch=false){
   <small v-else>{{setupLabel}} · 本次仅发送指令</small>
   <label class="attachment-picker">附加资料（可选）<input type="file" multiple accept=".txt,.md,.markdown,.csv,.json,.xml,.yaml,.yml,.pdf,.doc,.docx,image/*" @change="chooseAttachments" :disabled="busy||saving"></label>
   <div v-if="attachments.length" class="attachments"><div v-for="(file,index) in attachments" :key="file.name+index" class="attachment"><img v-if="file.url" :src="file.url" :alt="file.name"><span>{{file.name}} · {{file.text?'已提取文本':file.type.startsWith('image/')?'图片将随请求发送（需服务支持视觉）':'暂未提取正文'}}</span><button type="button" @click="removeAttachment(index)">移除</button></div><label class="attachment-confirm"><input type="checkbox" v-model="attachmentsConfirmed">我确认发送以上附件给当前服务</label></div>
-  <small v-if="coding">{{projectId?projectName+' · 确认需求后可派发开发，读写前另行授权':'请先选择项目再派发开发任务'}}
+  <small v-if="coding">{{projectId?projectName+' · 确认需求后可开始开发，读写前另行授权':'请先选择项目再开始开发'}}
    <button v-if="hasSpec" type="button" class="text-button" :disabled="!prompt||busy||saving" @click="emit('develop',prompt)">直接选已有需求</button>
   </small>
   <p v-if="error" role="alert">{{error}}</p>

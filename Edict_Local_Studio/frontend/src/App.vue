@@ -505,6 +505,47 @@ async function createDocument() {
     setMessage(String(error))
   }
 }
+async function uploadRequirement(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files || [])
+  input.value = ''
+  if (!files.length || !selectedProject.value) return
+  const unsupported = files.find(file => !/\.(md|markdown|txt|docx|pdf)$/i.test(file.name) && !file.type.startsWith('text/'))
+  if (unsupported) {
+    setMessage('需求文档上传支持 Markdown、纯文本、Word（.docx）和 PDF 文件')
+    return
+  }
+  try {
+    if (files.some(file => file.size > 2 * 1024 * 1024)) throw new Error('单个文件超过 2 MiB，请压缩或拆分后再上传')
+    const toBase64 = (source: File) => new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '')
+      reader.onerror = () => reject(reader.error || new Error('读取文件失败'))
+      reader.readAsDataURL(source)
+    })
+    const sections: string[] = []
+    for (const file of files) {
+      const saved = await Desk.SaveAttachment(selectedProject.value.id, file.name, file.type, await toBase64(file), '')
+      const body = /\.(docx|pdf)$/i.test(file.name) ? (saved.extractedText || '') : await file.text()
+      if (!body.trim()) throw new Error(`“${file.name}”没有可提取的正文`)
+      sections.push(`## 来源文件：${file.name}\n\n${body.trim()}`)
+    }
+    const latestDraft = documents.value
+      .filter(d => d.projectId === selectedProject.value!.id && d.kind === '需求规格' && d.status === 'draft' && latestVersionByDocument.value.get(d.id) === d.version)
+      .sort((a, b) => b.version - a.version)[0]
+    const title = files.length === 1
+      ? files[0].name.replace(/\.(md|markdown|txt|docx|pdf)$/i, '').trim() || '导入的需求文档'
+      : `导入的需求资料（${files.length} 个文件）`
+    const body = sections.join('\n\n')
+    const document = latestDraft
+      ? await Desk.ReviseDocument(latestDraft.id, `${latestDraft.body.trim()}\n\n${body}`)
+      : await Desk.CreateDocument(selectedProject.value.id, title, '需求规格', body)
+    await selectProject(selectedProject.value)
+    setMessage(`已将 ${files.length} 个文件合并到同一份需求资料中，请审议并确认 v${document.version}`, true)
+  } catch (error) {
+    setMessage(String(error))
+  }
+}
 
 async function saveRevision() {
   if (!reviseDocument.value) return
@@ -671,7 +712,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
         <template v-else-if="page === 'board'">
           <div class="page-heading compact-heading"><div><div class="eyebrow">{{ selectedProject?.name || '选择一个项目' }}</div><h1>任务看板</h1></div>
             <div class="topbar-actions">
-              <button class="text-button" :disabled="!selectedProject" @click="openDispatch()">补需求文档</button>
+              <button class="text-button" :disabled="!selectedProject" @click="openDispatch()">编写需求文档</button>
               <button class="button primary" :disabled="!selectedProject" @click="newTask()">新建任务</button>
             </div>
           </div>
@@ -701,7 +742,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
         </template>
 
         <template v-else-if="page === 'specs'">
-          <div class="page-heading compact-heading"><div><div class="eyebrow">需求先确认，再开始开发</div><h1>需求文档</h1><p>已确认的版本不可覆盖。修订会保留旧版本供任务追溯。</p></div><button class="button primary" :disabled="!selectedProject" @click="startNewDocument"><span>＋</span> 新建规格</button></div>
+          <div class="page-heading compact-heading"><div><div class="eyebrow">先上传或编写，再开始开发</div><h1>需求文档</h1><p>没有上传或编写需求文档时，项目不会被视为有需求。每次修订都会保留历史版本。</p></div><div class="topbar-actions"><label class="button secondary" :class="{disabled:!selectedProject}">上传需求文档（可多选，合并为一份）<input type="file" multiple accept=".md,.markdown,.txt,.docx,.pdf,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" hidden :disabled="!selectedProject" @change="uploadRequirement"></label><button class="button primary" :disabled="!selectedProject" @click="startNewDocument"><span>＋</span> 编写需求文档</button></div></div>
           <div v-if="!selectedProject" class="empty-state"><div class="empty-art">▤</div><h3>先选择一个项目</h3><p>规格文档与项目绑定，便于后续任务准确引用。</p></div>
           <div v-else-if="documents.length" class="document-list">
             <article v-for="document in documents" :key="`${document.id}-${document.version}`" class="document-card">
@@ -709,7 +750,7 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
               <div class="document-actions"><button class="button secondary small" @click="exportDocument(document)">导出 Markdown</button><button v-if="document.status === 'confirmed'" class="button secondary small" @click="startRevision(document)">从此版新建修订</button><button v-if="document.status === 'draft' && latestVersionByDocument.get(document.id) === document.version" class="button secondary small" @click="startRevision(document)">继续编辑</button><button v-if="document.status === 'draft' && latestVersionByDocument.get(document.id) === document.version" class="button primary small" @click="confirmDocument(document)">确认版本</button><button v-if="document.status === 'draft' && latestVersionByDocument.get(document.id) !== document.version" class="button secondary small" @click="startRevision(document)">恢复为新修订</button><span v-if="document.status === 'draft' && latestVersionByDocument.get(document.id) !== document.version" class="document-meta">旧版本保留不变</span></div>
             </article>
           </div>
-          <div v-else class="empty-state"><div class="empty-art">✎</div><h3>先把需求写清楚</h3><p>创建包含目标、范围、预期行为和验收标准的规格，确认后任务才能开工。</p><button class="button primary" @click="startNewDocument">编写需求规格</button></div>
+          <div v-else class="empty-state"><div class="empty-art">✎</div><h3>还没有需求文档</h3><p>可以一次上传多个 Markdown、纯文本、Word 或 PDF 文件，工作台会合并为一份需求资料。也可以直接编写。确认后任务才能开工。</p><div class="topbar-actions"><label class="button secondary">上传需求文档（可多选，合并为一份）<input type="file" multiple accept=".md,.markdown,.txt,.docx,.pdf,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" hidden @change="uploadRequirement"></label><button class="button primary" @click="startNewDocument">编写需求文档</button></div></div>
         </template>
 
         <template v-else-if="page==='verification'">
@@ -890,3 +931,5 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
     </form>
   </div>
 </template>
+
+

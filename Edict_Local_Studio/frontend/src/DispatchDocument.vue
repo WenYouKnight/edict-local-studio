@@ -97,7 +97,7 @@ async function removeAttachment(index:number){
 <template>
  <div class="modal-backdrop">
   <form class="modal-card document-modal" @submit.prevent="submit">
-   <div class="modal-header"><h2>派发需求文档 · 产品经理</h2><button type="button" class="close-button" :disabled="busy" @click="emit('close')">×</button></div>
+   <div class="modal-header"><h2>编写需求文档</h2><button type="button" class="close-button" :disabled="busy" @click="emit('close')">×</button></div>
    <fieldset :disabled="busy">
     <label>文档标题<input v-model.trim="name" required></label>
     <label v-if="!editing">一句话描述<textarea rows="4" v-model.trim="brief" required placeholder="例如：增加一个可以导出周报的功能"></textarea></label>
@@ -116,7 +116,7 @@ async function removeAttachment(index:number){
     <button v-if="!busy && !editing" type="button" class="button secondary" @click="editing=true;body=outline;error=''">手写草稿</button>
     <button v-if="requesting" type="button" class="button secondary" @click="stop">停止请求</button>
     <button v-if="error && !busy && !editing" type="button" class="text-button" @click="emit('configure')">其他服务</button>
-    <button v-if="!requesting" class="button primary" :disabled="busy||!ready">{{editing?(reviewPassed?'保存草稿':'提交门下省审议'):'授权派发并审议'}}</button>
+    <button v-if="!requesting" class="button primary" :disabled="busy||!ready">{{editing?(reviewPassed?'保存草稿':'提交门下省审议'):'编写并提交审议'}}</button>
    </div>
   </form>
  </div>
@@ -125,3 +125,4 @@ async function removeAttachment(index:number){
 fieldset{border:0;padding:0;min-width:0}p{color:#a04a37}
 .attachments{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.attachment{display:flex;align-items:center;gap:6px;border:1px solid #dce5e2;border-radius:7px;padding:5px 8px;font-size:12px}.attachment img{width:28px;height:28px;object-fit:cover;border-radius:4px}.attachment button{border:0;background:transparent;color:#a04a37;cursor:pointer}
 </style>
+

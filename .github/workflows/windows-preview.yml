@@ -75,7 +75,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Edict Local Studio $GITHUB_REF_NAME (Windows x64)" \
-            --notes "Windows x64 本地工作台预览版。安装包尚未签名，建议先在样例项目中体验。代码研发支持本机 Codex 按授权目录编码，并可对符合条件的 Go 项目执行隔离测试。自动测试使用 Go WASI，仅适用于纯 Go 单模块且不依赖外部服务或原生平台的测试。修改会写入所选工作区，失败或停止不会自动撤销，请先备份并在完成后检查 Git 差异。" \
-            Edict_Local_Studio-amd64-installer.exe Edict_Local_Studio-amd64-installer.exe.sha256
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+              Edict_Local_Studio-amd64-installer.exe Edict_Local_Studio-amd64-installer.exe.sha256
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+              --title "Edict Local Studio $GITHUB_REF_NAME (Windows x64)" \
+              --notes "Windows x64 本地工作台预览版。安装包尚未签名，建议先在样例项目中体验。代码研发支持本机 Codex 按授权目录编码，并可对符合条件的 Go 项目执行隔离测试。自动测试使用 Go WASI，仅适用于纯 Go 单模块且不依赖外部服务或原生平台的测试。修改会写入所选工作区，失败或停止不会自动撤销，请先备份并在完成后检查 Git 差异。" \
+              Edict_Local_Studio-amd64-installer.exe Edict_Local_Studio-amd64-installer.exe.sha256
+          fi

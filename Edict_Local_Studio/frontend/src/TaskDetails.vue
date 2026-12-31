@@ -23,8 +23,9 @@ const spec=computed(()=>specs.value.find(d=>d.id+':'+d.version===specKey.value))
 const history=computed(()=>spec.value?layouts(props.documents,spec.value):[])
 const manual=ref(false)
 watch(specKey,()=>manual.value=false)
-const withUI=computed(()=>manual.value||history.value.length>0||needsLayout([title.value,description.value,spec.value?.title,spec.value?.body].join('\n')))
-const layoutStep=computed(()=>!withUI.value?'':!props.folders.some(clientFolder)?'请关联前端目录':props.generating?'原型生成中':history.value[0]?.status!=='confirmed'?'请确认页面布局':'')
+const hasClientFolder=computed(()=>props.folders.some(clientFolder))
+const withUI=computed(()=>hasClientFolder.value && (manual.value||history.value.length>0||needsLayout([title.value,description.value,spec.value?.title,spec.value?.body].join('\n'))))
+const layoutStep=computed(()=>!withUI.value?'':props.generating?'原型生成中':history.value[0]?.status!=='confirmed'?'请确认页面布局':'')
 async function approveLayout(doc:Document){
  busy.value=true
  error.value=''
@@ -154,7 +155,7 @@ async function save(start=false){
    </div>
    <details v-else-if="spec"><summary>查看需求正文</summary><pre>{{spec.body}}</pre></details>
    <template v-if="spec?.status==='confirmed'">
-    <p class="modal-note">需求 v{{spec.version}} 已确认 · {{withUI?'涉及页面，需确认布局':'未识别到页面改动，跳过 UI 设计'}}{{autoImpact==='design'?' · 需技术设计':''}}</p>
+    <p class="modal-note">需求 v{{spec.version}} 已确认 · {{!hasClientFolder?'未关联前端目录，按后端流程执行':withUI?'涉及页面，需确认布局':'未识别到页面改动，跳过 UI 设计'}}{{autoImpact==='design'?' · 需技术设计':''}}</p>
     <button type="button" v-if="!withUI" class="text-button" @click="manual=true">涉及页面，补充原型</button>
     <LayoutPreview v-else :key="specKey" :history="history" :folders="folders" :running="generating" @generate="(ids,note)=>spec&&emit('generate',spec,ids,note)" @approve="approveLayout"/>
    </template>

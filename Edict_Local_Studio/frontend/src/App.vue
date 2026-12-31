@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {layouts,clientFolder} from './layout'
 import StudioIcon from './StudioIcon.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import TaskQueue from './TaskQueue.vue'
 import {projectQueue} from './taskQueue'
 import {Events} from '@wailsio/runtime'
@@ -17,6 +17,7 @@ import Tickets from './Tickets.vue'
 import Agents from './Agents.vue'
 import QuickRun from './QuickRun.vue'
 import DataSettings from './DataSettings.vue'
+import ProjectSchedule from './ProjectSchedule.vue'
 import TaskReferences from './TaskReferences.vue'
 const codex=ref('')
 const checkingDocument=ref<Document|null>(null)
@@ -63,7 +64,7 @@ async function scanTechStacks(){
   scanningTech.value=true
   try {
     const summaries=await Desk.WorkspaceTechStacks(project.id,selected.map(folder=>folder.id+':'+folder.revision))
-    for(const summary of summaries) techStacks.value[summary.folderID+':'+summary.revision]=summary
+    for(const summary of summaries) techStacks.value[summary.FolderID+':'+summary.Revision]=summary
   } catch(e) { runReport.value=String(e) }
   finally { scanningTech.value=false }
 }
@@ -156,6 +157,15 @@ function dispatchSaved(doc:Document){
   }
   setMessage(source.project.name+' · 需求草稿已保存，等待确认',true)
 }
+async function openScheduleDocs(project:Project,id?:string,version?:number){
+  await selectProject(project)
+  if(projectError.value||selectedProject.value?.id!==project.id)return
+  page.value='specs'
+  if(id){
+    await nextTick()
+    document.getElementById('spec-'+id+'-'+version)?.scrollIntoView({block:'center'})
+  }
+}
 async function viewDraft(){
   const doc=finishedDraft.value
   const project=projects.value.find(p=>p.id===doc?.projectId)
@@ -196,7 +206,7 @@ function logFlow(summary:string){
   logSummary.value=summary
 }
 
-type Page = 'overview' | 'board' | 'specs' | 'flow' | 'tickets' | 'logs' | 'reports' | 'settings' | 'agents' | 'verification'
+type Page = 'overview' | 'board' | 'specs' | 'schedule' | 'flow' | 'tickets' | 'logs' | 'reports' | 'settings' | 'agents' | 'verification'
 
 const page = ref<Page>('overview')
 const showMoreNav = ref(false)
@@ -267,7 +277,7 @@ const latestVersionByDocument = computed(() => {
 const latestDocuments = computed(() => documents.value.filter(item => latestVersionByDocument.value.get(item.id) === item.version))
 const activeTaskCount = computed(() => tasks.value.filter(item => item.status !== 'done').length)
 const logCategoryLabels: Record<string, string> = { meeting: '会议', support: '临时支持', other: '其他工作', progress: '任务进展', delivery: '已验收交付', risk: '风险与阻塞' }
-const pageLabels: Record<Page, string> = { overview: '总览', board: '任务看板', specs: '需求文档', flow: '业务流程图', tickets:'独立工单', logs: '工作记录', reports: '周报', settings: '设置', agents:'AI 协作', verification:'测试与验证' }
+const pageLabels: Record<Page, string> = { overview: '总览', board: '任务看板', specs: '需求文档', schedule: '项目排期', flow: '业务流程图', tickets:'独立工单', logs: '工作记录', reports: '周报', settings: '设置', agents:'AI 协作', verification:'测试与验证' }
 const testTaskId=ref('')
 const testTask=computed(()=>tasks.value.find(t=>t.id===testTaskId.value && t.projectId===selectedProject.value?.id))
 const configuredItem=ref(0)
@@ -765,6 +775,9 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
       <button class="nav-item" :class="{ active: page === 'specs' }" @click="page = 'specs'">
         <StudioIcon name="file"/><span>需求文档</span>
       </button>
+      <button class="nav-item" :class="{ active: page === 'schedule' }" @click="page = 'schedule'">
+        <StudioIcon name="report"/><span>项目排期</span>
+      </button>
       <button class="nav-item" :class="{ active: page === 'tickets' }" @click="ticketSource=null;page='tickets'">
         <StudioIcon name="ticket"/><span>独立工单</span>
       </button>
@@ -887,13 +900,15 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
           <div class="page-heading compact-heading"><div><div class="eyebrow">{{selectedProject?.name || "项目资料"}}</div><h1>需求文档</h1><p>没有上传或编写需求文档时，项目不会被视为有需求。每次修订都会保留历史版本。</p></div><div class="topbar-actions"><label class="button secondary" :class="{disabled:!selectedProject}">上传需求文档（可多选，合并为一份）<input type="file" multiple accept=".md,.markdown,.txt,.docx,.pdf,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" hidden :disabled="!selectedProject" @change="uploadRequirement"></label><button class="text-button" :disabled="!selectedProject" @click="startNewDocument">手写文档</button><button class="button primary" :disabled="!selectedProject" @click="openDispatch()"><span>＋</span> 编写需求文档</button></div></div>
           <div v-if="!selectedProject" class="empty-state"><div class="empty-art">▤</div><h3>先选择一个项目</h3><p>规格文档与项目绑定，便于后续任务准确引用。</p></div>
           <div v-else-if="documents.length" class="document-list">
-            <article v-for="document in documents.filter(d=>d.kind!=='页面原型')" :key="`${document.id}-${document.version}`" class="document-card">
+            <article v-for="document in documents.filter(d=>d.kind!=='页面原型')" :key="`${document.id}-${document.version}`" :id="'spec-'+document.id+'-'+document.version" class="document-card">
               <div class="document-icon">▤</div><div class="document-main"><div class="document-title-row"><h3>{{ document.title }}</h3><span class="version-pill">v{{ document.version }}</span><span class="status-pill" :class="document.status">{{ document.status === 'confirmed' ? '已确认' : '草稿' }}</span></div><div class="document-meta">{{ document.kind }} <span>·</span> 更新于 {{ formatDate(document.confirmedAt || document.createdAt) }}</div><p class="document-preview">{{ document.body.slice(0, 200) }}</p></div>
               <div class="document-actions"><button v-if="document.status==='confirmed'&&specsForReview.includes(document)" class="button primary small" @click="openSpec(document)">{{layouts(documents,document)[0]?.status==='draft'?'确认布局':'进入开发'}}</button><button class="button secondary small" @click="exportDocument(document)">导出 Markdown</button><button v-if="document.status === 'confirmed'" class="button secondary small" @click="startRevision(document)">从此版新建修订</button><button v-if="document.status === 'draft' && latestVersionByDocument.get(document.id) === document.version" class="button secondary small" @click="startRevision(document)">继续编辑</button><button v-if="document.status === 'draft' && latestVersionByDocument.get(document.id) === document.version" class="button primary small" @click="confirmDocument(document)">确认版本</button><button v-if="document.status === 'draft' && latestVersionByDocument.get(document.id) !== document.version" class="button secondary small" @click="startRevision(document)">恢复为新修订</button><span v-if="document.status === 'draft' && latestVersionByDocument.get(document.id) !== document.version" class="document-meta">旧版本保留不变</span></div>
             </article>
           </div>
           <div v-else class="empty-state"><div class="empty-art">✎</div><h3>还没有需求文档</h3><p>可以一次上传多个 Markdown、纯文本、Word 或 PDF 文件，工作台会合并为一份需求资料。也可以直接编写。确认后任务才能开工。</p><div class="topbar-actions"><label class="button secondary">上传需求文档（可多选，合并为一份）<input type="file" multiple accept=".md,.markdown,.txt,.docx,.pdf,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" hidden @change="uploadRequirement"></label><button class="button primary" @click="openDispatch()">编写需求文档</button></div></div>
         </template>
+
+        <ProjectSchedule v-else-if="page==='schedule'" :projects="projects" :initial-project-id="selectedProject?.id" @open-docs="openScheduleDocs" />
 
         <template v-else-if="page==='verification'">
           <div class="page-heading compact-heading"><div><div class="eyebrow">{{ selectedProject?.name }}</div><h1>测试与验证</h1><p>按任务绑定的规格检查产物，失败项会同步计入周报风险。</p></div></div>
@@ -973,10 +988,10 @@ onMounted(async()=>{codex.value=await Desk.CodexPath()})
       <div class="tech-stack-notice" v-if="selectedProject?.folders.length">
         <strong>目录技术栈与测试方式</strong>
         <p v-for="folder in selectedProject.folders" :key="folder.id+':'+folder.revision">
-          {{folder.name}} · {{techStacks[folder.id+':'+folder.revision]?.stack.join('、') || '正在识别'}}<br>
-          <span>{{techStacks[folder.id+':'+folder.revision]?.automaticTest || '扫描完成后显示自动测试能力'}}</span>
-          <span v-if="techStacks[folder.id+':'+folder.revision]?.suggestedCommands.length"> · 建议：{{techStacks[folder.id+':'+folder.revision]?.suggestedCommands.join('；')}}</span><br>
-          <span v-if="techStacks[folder.id+':'+folder.revision]?.evidence.length">检测依据：{{techStacks[folder.id+':'+folder.revision]?.evidence.join('、')}}</span>
+          {{folder.name}} · {{techStacks[folder.id+':'+folder.revision]?.Stack.join('、') || '正在识别'}}<br>
+          <span>{{techStacks[folder.id+':'+folder.revision]?.AutomaticTest || '扫描完成后显示自动测试能力'}}</span>
+          <span v-if="techStacks[folder.id+':'+folder.revision]?.SuggestedCommands.length"> · 建议：{{techStacks[folder.id+':'+folder.revision]?.SuggestedCommands.join('；')}}</span><br>
+          <span v-if="techStacks[folder.id+':'+folder.revision]?.Evidence.length">检测依据：{{techStacks[folder.id+':'+folder.revision]?.Evidence.join('、')}}</span>
         </p>
       </div>
       <div class="modal-note">只有点击“识别所选目录技术栈”或开始执行后，工作台才会读取本次选中的目录。编码会向 Codex 发送所选目录的相关源码，直接写入并测试允许编码的目录。失败保留改动，请先备份。未验证的技术栈只给出手动测试建议，不会自动执行项目命令。</div>

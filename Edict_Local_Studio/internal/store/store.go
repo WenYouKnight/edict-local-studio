@@ -167,6 +167,35 @@ CREATE TABLE IF NOT EXISTS tickets (
  title TEXT NOT NULL, criteria TEXT NOT NULL, department TEXT NOT NULL, owner TEXT NOT NULL,
  status TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS team_members (
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '',
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(name,role)
+);
+CREATE TABLE IF NOT EXISTS project_members (
+ project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+ member_id TEXT NOT NULL REFERENCES team_members(id) ON DELETE CASCADE,
+ added_at TEXT NOT NULL, PRIMARY KEY(project_id,member_id)
+);
+CREATE TABLE IF NOT EXISTS project_schedule (
+ id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+ document_id TEXT NOT NULL, document_version INTEGER NOT NULL,
+ requester TEXT NOT NULL DEFAULT '我', member_id TEXT NOT NULL REFERENCES team_members(id), due_date TEXT NOT NULL,
+ status TEXT NOT NULL CHECK(status IN ('planned','in_progress','blocked','completed')) ,
+ progress TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+ FOREIGN KEY(document_id,document_version) REFERENCES document_versions(document_id,version),
+ UNIQUE(project_id,document_id,document_version)
+);
+CREATE INDEX IF NOT EXISTS project_schedule_due_idx ON project_schedule(due_date,status);
+CREATE TABLE IF NOT EXISTS schedule_events (
+ id INTEGER PRIMARY KEY, schedule_id TEXT NOT NULL REFERENCES project_schedule(id) ON DELETE CASCADE,
+ status TEXT NOT NULL, progress TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS schedule_events_item_idx ON schedule_events(schedule_id,id);
+CREATE TABLE IF NOT EXISTS schedule_reminders (
+ schedule_id TEXT NOT NULL REFERENCES project_schedule(id) ON DELETE CASCADE,
+ reminder_key TEXT NOT NULL, sent_at TEXT NOT NULL,
+ PRIMARY KEY(schedule_id,reminder_key)
+);
 CREATE TABLE IF NOT EXISTS ticket_templates (
  id TEXT PRIMARY KEY, name TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
  department TEXT NOT NULL DEFAULT '', criteria TEXT NOT NULL,
@@ -254,7 +283,37 @@ CREATE INDEX IF NOT EXISTS attachments_project_idx ON attachments(project_id, cr
 	if err != nil {
 		return fmt.Errorf("迁移项目目录失败: %w", err)
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	rows, err := s.db.QueryContext(ctx, "PRAGMA table_info(project_schedule)")
+	if err != nil {
+		return err
+	}
+	foundRequester := false
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, columnType string
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &columnType, &notnull, &defaultValue, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == "requester" {
+			foundRequester = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if !foundRequester {
+		if _, err := s.db.ExecContext(ctx, "ALTER TABLE project_schedule ADD COLUMN requester TEXT NOT NULL DEFAULT '我'"); err != nil {
+			return fmt.Errorf("add schedule requester: %w", err)
+		}
+	}
+	return s.migrateSchedule(ctx)
 }
 
 func safeTitle(title string) (string, error) {

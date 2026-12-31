@@ -13,46 +13,15 @@ import * as store$0 from "../store/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
-export function SaveAttachment(projectID: string, name: string, mimeType: string, dataBase64: string, extractedText: string): $CancellablePromise<store$0.Attachment> {
-    return $Call.ByID(4048409620, projectID, name, mimeType, dataBase64, extractedText).then(($result: any) => store$0.Attachment.createFrom($result));
-}
-
-export function ListAttachments(projectID: string): $CancellablePromise<store$0.Attachment[]> {
-    return $Call.ByID(3622574126, projectID).then(($result: any) => $Create.Array(store$0.Attachment.createFrom)($result));
-}
-export function DeleteAttachment(projectID: string, id: string): $CancellablePromise<void> {
-    return $Call.ByID(2680048170, projectID, id);
-}
-/**
- * DraftRequirement requests one approval for drafting and independent review.
- * Results are draft, review and an optional review error so retries can keep the draft.
- */
-export function DraftRequirement(projectID: string, ids: string[], folders: string[], prompt: string, goal: string, title: string, summary: string, existing: string): $CancellablePromise<string[]> {
-    return $Call.ByID(604552450, projectID, ids, folders, prompt, goal, title, summary, existing).then(($result: any) => {
-        return $$createType1($result);
-    });
-}
-
-/** DraftLayout generates an unconfirmed layout after consent. */
-export function DraftLayout(projectID: string, documentID: string, version: number, folders: string[], feedback: string): $CancellablePromise<store$0.Document> {
-    return $Call.ByID(1685488125, projectID, documentID, version, folders, feedback).then(($result: any) => {
-        return $$createType2($result);
-    });
-}
-
-/** ChooseProjectFolder returns path, suggested role and local evidence. */
-export function ChooseProjectFolder(): $CancellablePromise<string[]> {
-    return $Call.ByID(3883553902).then(($result: any) => {
-        return $$createType1($result);
-    });
-}
-
-export function RunCodexWithAttachments(prompt: string, projectID: string, attachmentIDs: string[]): $CancellablePromise<string> {
-    return $Call.ByID(3657865106, prompt, projectID, attachmentIDs);
-}
-
 export function AddJob(id: string, version: number, goal: string, deps: number[]): $CancellablePromise<void> {
     return $Call.ByID(1941478214, id, version, goal, deps);
+}
+
+/**
+ * AddProjectMember adds a reusable member to a project.
+ */
+export function AddProjectMember(projectID: string, memberID: string): $CancellablePromise<void> {
+    return $Call.ByID(373432430, projectID, memberID);
 }
 
 /**
@@ -85,6 +54,13 @@ export function CCSwitchStatus(): $CancellablePromise<string> {
     return $Call.ByID(1286072676);
 }
 
+/**
+ * ChangeSchedule applies assignment, progress and acceptance in one transaction.
+ */
+export function ChangeSchedule(c: store$0.ScheduleChange): $CancellablePromise<void> {
+    return $Call.ByID(227782297, c);
+}
+
 export function CheckCodex(): $CancellablePromise<string> {
     return $Call.ByID(2897615075);
 }
@@ -94,6 +70,16 @@ export function CheckCodex(): $CancellablePromise<string> {
  */
 export function ChooseFolder(): $CancellablePromise<string> {
     return $Call.ByID(4184896317);
+}
+
+/**
+ * ChooseProjectFolder returns the selected path, suggested role and local detection hint.
+ * The native picker limits the one-time inspection to a user-selected folder.
+ */
+export function ChooseProjectFolder(): $CancellablePromise<string[]> {
+    return $Call.ByID(3883553902).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
@@ -158,8 +144,48 @@ export function DataDirectory(): $CancellablePromise<string> {
     return $Call.ByID(2755127831);
 }
 
+/**
+ * DeleteAttachment removes a project attachment and its local file.
+ */
+export function DeleteAttachment(projectID: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2680048170, projectID, id);
+}
+
+/**
+ * DeleteTicketTemplate removes a saved manual-ticket template.
+ */
+export function DeleteTicketTemplate(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3304605005, id);
+}
+
 export function DisconnectModel(provider: string): $CancellablePromise<void> {
     return $Call.ByID(1487339531, provider);
+}
+
+/**
+ * DraftLayout samples selected client folders after consent and saves an unconfirmed preview.
+ */
+export function DraftLayout(projectID: string, documentID: string, version: number, folders: string[], feedback: string): $CancellablePromise<store$0.Document> {
+    return $Call.ByID(1685488125, projectID, documentID, version, folders, feedback).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * DraftRequirement requests one approval for drafting and independent review.
+ * Results are draft, review and an optional review error so retries can keep the draft.
+ */
+export function DraftRequirement(projectID: string, ids: string[], folders: string[], prompt: string, goal: string, title: string, summary: string, existing: string): $CancellablePromise<string[]> {
+    return $Call.ByID(604552450, projectID, ids, folders, prompt, goal, title, summary, existing).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * EditSchedule updates a schedule deadline and assignee.
+ */
+export function EditSchedule(id: string, expectedUpdatedAt: string, requester: string, memberID: string, dueDate: string): $CancellablePromise<void> {
+    return $Call.ByID(2884850157, id, expectedUpdatedAt, requester, memberID, dueDate);
 }
 
 export function EditTask(id: string, expected: string, title: string, description: string, details: store$0.TaskDetails): $CancellablePromise<void> {
@@ -177,6 +203,15 @@ export function ExportWeeklyReportMarkdown(id: string): $CancellablePromise<stri
     return $Call.ByID(1270361118, id);
 }
 
+/**
+ * FeishuStatus reports the saved recipient and app ID.
+ */
+export function FeishuStatus(): $CancellablePromise<$models.FeishuConfigStatus> {
+    return $Call.ByID(1228181804).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
 export function FigmaNode(key: string, node: string, token: string): $CancellablePromise<string> {
     return $Call.ByID(3001286356, key, node, token);
 }
@@ -190,7 +225,7 @@ export function FlowLinks(project: string, scenario: string): $CancellablePromis
  */
 export function GenerateWeeklyReport(startDate: string, endDate: string, projectID: string): $CancellablePromise<store$0.WeeklyReport> {
     return $Call.ByID(408246654, startDate, endDate, projectID).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -208,7 +243,7 @@ export function ImportProject(name: string): $CancellablePromise<void> {
 
 export function Jobs(id: string, version: number): $CancellablePromise<store$0.Job[]> {
     return $Call.ByID(3231742812, id, version).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -217,7 +252,16 @@ export function Jobs(id: string, version: number): $CancellablePromise<store$0.J
  */
 export function ListArchivedProjects(): $CancellablePromise<store$0.Project[]> {
     return $Call.ByID(2486502896).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
+    });
+}
+
+/**
+ * ListAttachments returns local attachments registered for a project.
+ */
+export function ListAttachments(projectID: string): $CancellablePromise<store$0.Attachment[]> {
+    return $Call.ByID(3622574126, projectID).then(($result: any) => {
+        return $$createType12($result);
     });
 }
 
@@ -226,13 +270,22 @@ export function ListArchivedProjects(): $CancellablePromise<store$0.Project[]> {
  */
 export function ListDocuments(id: string): $CancellablePromise<store$0.Document[]> {
     return $Call.ByID(3908121834, id).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType13($result);
     });
 }
 
 export function ListFlowHistory(projectID: string): $CancellablePromise<store$0.FlowHistory[]> {
     return $Call.ByID(1231319364, projectID).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType15($result);
+    });
+}
+
+/**
+ * ListProjectMembers returns members assigned to a project.
+ */
+export function ListProjectMembers(projectID: string): $CancellablePromise<store$0.TeamMember[]> {
+    return $Call.ByID(833409732, projectID).then(($result: any) => {
+        return $$createType17($result);
     });
 }
 
@@ -241,7 +294,16 @@ export function ListFlowHistory(projectID: string): $CancellablePromise<store$0.
  */
 export function ListProjects(): $CancellablePromise<store$0.Project[]> {
     return $Call.ByID(1552814582).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
+    });
+}
+
+/**
+ * ListSchedule returns one project's schedule or all projects when projectID is empty.
+ */
+export function ListSchedule(projectID: string): $CancellablePromise<store$0.ScheduleItem[]> {
+    return $Call.ByID(1187507985, projectID).then(($result: any) => {
+        return $$createType19($result);
     });
 }
 
@@ -250,7 +312,7 @@ export function ListProjects(): $CancellablePromise<store$0.Project[]> {
  */
 export function ListTaskDocumentBindings(taskID: string): $CancellablePromise<store$0.DocumentBinding[]> {
     return $Call.ByID(3041909334, taskID).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType21($result);
     });
 }
 
@@ -259,25 +321,40 @@ export function ListTaskDocumentBindings(taskID: string): $CancellablePromise<st
  */
 export function ListTasks(id: string): $CancellablePromise<store$0.Task[]> {
     return $Call.ByID(1665734302, id).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType22($result);
+    });
+}
+
+/**
+ * ListTeamMembers returns reusable local project members.
+ */
+export function ListTeamMembers(): $CancellablePromise<store$0.TeamMember[]> {
+    return $Call.ByID(1864559544).then(($result: any) => {
+        return $$createType17($result);
+    });
+}
+
+/**
+ * ListTicketTemplates returns saved templates for manual tickets.
+ */
+export function ListTicketTemplates(): $CancellablePromise<store$0.TicketTemplate[]> {
+    return $Call.ByID(6922003).then(($result: any) => {
+        return $$createType24($result);
     });
 }
 
 export function ListTickets(): $CancellablePromise<store$0.Ticket[]> {
     return $Call.ByID(1705654465).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType26($result);
     });
 }
-export function ListTicketTemplates(): $CancellablePromise<store$0.TicketTemplate[]> { return $Call.ByID(6922003).then(($result: any) => $Create.Array(store$0.TicketTemplate.createFrom)($result)); }
-export function SaveTicketTemplate(template: store$0.TicketTemplate): $CancellablePromise<void> { return $Call.ByID(3346682511, template); }
-export function DeleteTicketTemplate(id: string): $CancellablePromise<void> { return $Call.ByID(3304605005, id); }
 
 /**
  * ListWeeklyReports returns saved report drafts.
  */
 export function ListWeeklyReports(): $CancellablePromise<store$0.WeeklyReport[]> {
     return $Call.ByID(630913278).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType27($result);
     });
 }
 
@@ -286,19 +363,19 @@ export function ListWeeklyReports(): $CancellablePromise<store$0.WeeklyReport[]>
  */
 export function ListWorkLogs(startDate: string, endDate: string, projectID: string): $CancellablePromise<store$0.WorkLog[]> {
     return $Call.ByID(1566424418, startDate, endDate, projectID).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType28($result);
     });
 }
 
 export function Models(): $CancellablePromise<$models.Model[]> {
     return $Call.ByID(3185532454).then(($result: any) => {
-        return $$createType21($result);
+        return $$createType30($result);
     });
 }
 
 export function Plans(id: string): $CancellablePromise<store$0.TextPlan[]> {
     return $Call.ByID(2136579852, id).then(($result: any) => {
-        return $$createType23($result);
+        return $$createType32($result);
     });
 }
 
@@ -331,10 +408,33 @@ export function RecordVerification(id: string, expected: string, index: number, 
 }
 
 /**
+ * ReminderSettings loads this installation's preferences, preserving legacy defaults.
+ */
+export function ReminderSettings(): $CancellablePromise<$models.ReminderRules> {
+    return $Call.ByID(837734119).then(($result: any) => {
+        return $$createType33($result);
+    });
+}
+
+/**
+ * RemoveProjectMember removes an unused member from a project.
+ */
+export function RemoveProjectMember(projectID: string, memberID: string): $CancellablePromise<void> {
+    return $Call.ByID(3524362615, projectID, memberID);
+}
+
+/**
  * RestoreProject restores an archived project.
  */
 export function RestoreProject(id: string): $CancellablePromise<void> {
     return $Call.ByID(2084259535, id);
+}
+
+/**
+ * RetryScheduleReminders rechecks eligible unsent reminders using current data.
+ */
+export function RetryScheduleReminders(): $CancellablePromise<number> {
+    return $Call.ByID(536026238);
 }
 
 /**
@@ -348,7 +448,7 @@ export function ReviseDocument(id: string, body: string): $CancellablePromise<st
 
 export function Roles(): $CancellablePromise<store$0.Role[]> {
     return $Call.ByID(3253187629).then(($result: any) => {
-        return $$createType25($result);
+        return $$createType35($result);
     });
 }
 
@@ -356,15 +456,35 @@ export function RunCodex(prompt: string): $CancellablePromise<string> {
     return $Call.ByID(1545911760, prompt);
 }
 
+/**
+ * RunCodexWithAttachments sends approved image attachments from the selected project to the current CC Switch service.
+ */
+export function RunCodexWithAttachments(prompt: string, projectID: string, attachmentIDs: string[]): $CancellablePromise<string> {
+    return $Call.ByID(3657865106, prompt, projectID, attachmentIDs);
+}
+
 export function RunDevelopment(id: string, expected: string, writable: string[], readOnly: string[], goal: string, testOnly: boolean, repair: boolean): $CancellablePromise<string> {
     return $Call.ByID(2959765102, id, expected, writable, readOnly, goal, testOnly, repair);
 }
 
-export function WorkspaceTechStack(projectID: string, folderID: string, revision: number): $CancellablePromise<$models.TechStackSummary> { return $Call.ByID(1457372487, projectID, folderID, revision).then(($result: any) => $models.TechStackSummary.createFrom($result)); }
-export function WorkspaceTechStacks(projectID: string, selections: string[]): $CancellablePromise<$models.TechStackSummary[]> { return $Call.ByID(4077967580, projectID, selections).then(($result: any) => $Create.Array($models.TechStackSummary.createFrom)($result)); }
-
 export function RunJob(r: store$0.JobRef, name: string, m: $models.Model, preview: string): $CancellablePromise<void> {
     return $Call.ByID(2811437960, r, name, m, preview);
+}
+
+/**
+ * SaveAttachment stores an approved local attachment and its optional extracted text.
+ */
+export function SaveAttachment(projectID: string, name: string, mimeType: string, dataBase64: string, extractedText: string): $CancellablePromise<store$0.Attachment> {
+    return $Call.ByID(4048409620, projectID, name, mimeType, dataBase64, extractedText).then(($result: any) => {
+        return $$createType11($result);
+    });
+}
+
+/**
+ * SaveFeishuConfig protects a single private recipient configuration.
+ */
+export function SaveFeishuConfig(appID: string, appSecret: string, openID: string): $CancellablePromise<void> {
+    return $Call.ByID(1479260221, appID, appSecret, openID);
 }
 
 export function SaveFlowLinks(project: string, scenario: string, data: string): $CancellablePromise<void> {
@@ -383,16 +503,66 @@ export function SaveMarkdown(name: string, content: string): $CancellablePromise
  */
 export function SaveProject(project: store$0.Project): $CancellablePromise<store$0.Project> {
     return $Call.ByID(3599504234, project).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
+}
+
+/**
+ * SaveReminderSettings stores non-secret preferences independently of credentials.
+ */
+export function SaveReminderSettings(r: $models.ReminderRules): $CancellablePromise<void> {
+    return $Call.ByID(1613983470, r);
 }
 
 export function SaveRole(r: store$0.Role): $CancellablePromise<void> {
     return $Call.ByID(2954435373, r);
 }
 
+/**
+ * SaveSchedule adds an assigned confirmed requirement to the project schedule.
+ */
+export function SaveSchedule(item: store$0.ScheduleItem): $CancellablePromise<store$0.ScheduleItem> {
+    return $Call.ByID(1686545680, item).then(($result: any) => {
+        return $$createType18($result);
+    });
+}
+
+/**
+ * SaveTeamMember creates or updates a reusable project member.
+ */
+export function SaveTeamMember(member: store$0.TeamMember): $CancellablePromise<store$0.TeamMember> {
+    return $Call.ByID(3064948530, member).then(($result: any) => {
+        return $$createType16($result);
+    });
+}
+
 export function SaveTicket(ticket: store$0.Ticket, action: string, note: string): $CancellablePromise<void> {
     return $Call.ByID(1022214761, ticket, action, note);
+}
+
+/**
+ * SaveTicketTemplate creates or updates a reusable manual-ticket template.
+ */
+export function SaveTicketTemplate(template: store$0.TicketTemplate): $CancellablePromise<void> {
+    return $Call.ByID(3346682511, template);
+}
+
+/**
+ * ScheduleDeliveries lists recent Feishu attempts.
+ */
+export function ScheduleDeliveries(): $CancellablePromise<store$0.ScheduleDelivery[]> {
+    return $Call.ByID(366277661).then(($result: any) => {
+        return $$createType37($result);
+    });
+}
+
+/**
+ * ScheduleHistory lists a schedule's events in reverse chronological order.
+ */
+export function ScheduleHistory(id: string): $CancellablePromise<store$0.ScheduleEvent[]> {
+    return $Call.ByID(1636889531, id).then(($result: any) => {
+        return $$createType39($result);
+    });
 }
 
 export function SetTestCommand(id: string, expected: string, index: number, command: string): $CancellablePromise<void> {
@@ -409,7 +579,23 @@ export function StopModel(provider: string): $CancellablePromise<void> {
 
 export function TaskReview(id: string): $CancellablePromise<store$0.Review> {
     return $Call.ByID(2325328445, id).then(($result: any) => {
-        return $$createType26($result);
+        return $$createType40($result);
+    });
+}
+
+/**
+ * TestFeishu sends one explicitly requested setup message to the configured user's Open ID.
+ */
+export function TestFeishu(): $CancellablePromise<void> {
+    return $Call.ByID(1051858118);
+}
+
+/**
+ * UpdateSchedule records a project member's progress update.
+ */
+export function UpdateSchedule(id: string, expectedUpdatedAt: string, status: string, progress: string): $CancellablePromise<store$0.ScheduleItem> {
+    return $Call.ByID(2732753964, id, expectedUpdatedAt, status, progress).then(($result: any) => {
+        return $$createType18($result);
     });
 }
 
@@ -427,7 +613,7 @@ export function UpdateTaskStatus(id: string, status: string): $CancellablePromis
  */
 export function UpdateWeeklyReport(id: string, sections: store$0.ReportSections): $CancellablePromise<store$0.WeeklyReport> {
     return $Call.ByID(1176329052, id, sections).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -440,31 +626,65 @@ export function UpdateWorkLog(id: string, projectID: string, category: string, s
     });
 }
 
+/**
+ * WorkspaceTechStack inspects one approved folder without sending source or running commands.
+ */
+export function WorkspaceTechStack(projectID: string, folderID: string, revision: number): $CancellablePromise<$models.TechStackSummary> {
+    return $Call.ByID(1457372487, projectID, folderID, revision).then(($result: any) => {
+        return $$createType41($result);
+    });
+}
+
+/**
+ * WorkspaceTechStacks scans explicitly selected folders after one local consent prompt.
+ */
+export function WorkspaceTechStacks(projectID: string, selections: string[]): $CancellablePromise<$models.TechStackSummary[]> {
+    return $Call.ByID(4077967580, projectID, selections).then(($result: any) => {
+        return $$createType42($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.FlowResult.createFrom;
 const $$createType1 = $Create.Array($Create.Any);
 const $$createType2 = store$0.Document.createFrom;
 const $$createType3 = store$0.Task.createFrom;
 const $$createType4 = store$0.WorkLog.createFrom;
-const $$createType5 = store$0.WeeklyReport.createFrom;
-const $$createType6 = store$0.Job.createFrom;
-const $$createType7 = $Create.Array($$createType6);
-const $$createType8 = store$0.Project.createFrom;
-const $$createType9 = $Create.Array($$createType8);
-const $$createType10 = $Create.Array($$createType2);
-const $$createType11 = store$0.FlowHistory.createFrom;
+const $$createType5 = $models.FeishuConfigStatus.createFrom;
+const $$createType6 = store$0.WeeklyReport.createFrom;
+const $$createType7 = store$0.Job.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = store$0.Project.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = store$0.Attachment.createFrom;
 const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = store$0.DocumentBinding.createFrom;
-const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = $Create.Array($$createType3);
-const $$createType16 = store$0.Ticket.createFrom;
+const $$createType13 = $Create.Array($$createType2);
+const $$createType14 = store$0.FlowHistory.createFrom;
+const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = store$0.TeamMember.createFrom;
 const $$createType17 = $Create.Array($$createType16);
-const $$createType18 = $Create.Array($$createType5);
-const $$createType19 = $Create.Array($$createType4);
-const $$createType20 = $models.Model.createFrom;
+const $$createType18 = store$0.ScheduleItem.createFrom;
+const $$createType19 = $Create.Array($$createType18);
+const $$createType20 = store$0.DocumentBinding.createFrom;
 const $$createType21 = $Create.Array($$createType20);
-const $$createType22 = store$0.TextPlan.createFrom;
-const $$createType23 = $Create.Array($$createType22);
-const $$createType24 = store$0.Role.createFrom;
-const $$createType25 = $Create.Array($$createType24);
-const $$createType26 = store$0.Review.createFrom;
+const $$createType22 = $Create.Array($$createType3);
+const $$createType23 = store$0.TicketTemplate.createFrom;
+const $$createType24 = $Create.Array($$createType23);
+const $$createType25 = store$0.Ticket.createFrom;
+const $$createType26 = $Create.Array($$createType25);
+const $$createType27 = $Create.Array($$createType6);
+const $$createType28 = $Create.Array($$createType4);
+const $$createType29 = $models.Model.createFrom;
+const $$createType30 = $Create.Array($$createType29);
+const $$createType31 = store$0.TextPlan.createFrom;
+const $$createType32 = $Create.Array($$createType31);
+const $$createType33 = $models.ReminderRules.createFrom;
+const $$createType34 = store$0.Role.createFrom;
+const $$createType35 = $Create.Array($$createType34);
+const $$createType36 = store$0.ScheduleDelivery.createFrom;
+const $$createType37 = $Create.Array($$createType36);
+const $$createType38 = store$0.ScheduleEvent.createFrom;
+const $$createType39 = $Create.Array($$createType38);
+const $$createType40 = store$0.Review.createFrom;
+const $$createType41 = $models.TechStackSummary.createFrom;
+const $$createType42 = $Create.Array($$createType41);

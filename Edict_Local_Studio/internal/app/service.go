@@ -19,10 +19,13 @@ import (
 )
 
 type Service struct {
-	running   sync.Map
-	configDir string
-	store     *store.Store
-	dataDir   string
+	running        sync.Map
+	configDir      string
+	store          *store.Store
+	dataDir        string
+	reminderCancel context.CancelFunc
+	reminderWG     sync.WaitGroup
+	reminderMu     sync.Mutex
 }
 
 // NewService opens the local database under the supplied data directory.
@@ -54,11 +57,17 @@ func NewService(dataDir string) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{store: s, dataDir: dataDir, configDir: configDir}, nil
+	service := &Service{store: s, dataDir: dataDir, configDir: configDir}
+	service.startScheduleReminderLoop()
+	return service, nil
 }
 
 // Close releases the persistent local database.
 func (s *Service) Close() error {
+	if s.reminderCancel != nil {
+		s.reminderCancel()
+		s.reminderWG.Wait()
+	}
 	s.running.Range(func(_, v any) bool { v.(context.CancelFunc)(); return true })
 	return s.store.Close()
 }
@@ -101,6 +110,51 @@ func (s *Service) ArchiveProject(ctx context.Context, id string) error {
 // RestoreProject restores an archived project.
 func (s *Service) RestoreProject(ctx context.Context, id string) error {
 	return s.store.RestoreProject(ctx, id)
+}
+
+// ListTeamMembers returns reusable local project members.
+func (s *Service) ListTeamMembers(ctx context.Context) ([]store.TeamMember, error) {
+	return s.store.ListTeamMembers(ctx)
+}
+
+// SaveTeamMember creates or updates a reusable project member.
+func (s *Service) SaveTeamMember(ctx context.Context, member store.TeamMember) (store.TeamMember, error) {
+	return s.store.SaveTeamMember(ctx, member)
+}
+
+// AddProjectMember adds a reusable member to a project.
+func (s *Service) AddProjectMember(ctx context.Context, projectID, memberID string) error {
+	return s.store.AddProjectMember(ctx, projectID, memberID)
+}
+
+// RemoveProjectMember removes an unused member from a project.
+func (s *Service) RemoveProjectMember(ctx context.Context, projectID, memberID string) error {
+	return s.store.RemoveProjectMember(ctx, projectID, memberID)
+}
+
+// ListProjectMembers returns members assigned to a project.
+func (s *Service) ListProjectMembers(ctx context.Context, projectID string) ([]store.TeamMember, error) {
+	return s.store.ListProjectMembers(ctx, projectID)
+}
+
+// ListSchedule returns one project's schedule or all projects when projectID is empty.
+func (s *Service) ListSchedule(ctx context.Context, projectID string) ([]store.ScheduleItem, error) {
+	return s.store.ListSchedule(ctx, projectID)
+}
+
+// SaveSchedule adds an assigned confirmed requirement to the project schedule.
+func (s *Service) SaveSchedule(ctx context.Context, item store.ScheduleItem) (store.ScheduleItem, error) {
+	return s.store.SaveSchedule(ctx, item)
+}
+
+// UpdateSchedule records a project member's progress update.
+func (s *Service) UpdateSchedule(ctx context.Context, id, expectedUpdatedAt, status, progress string) (store.ScheduleItem, error) {
+	return s.store.UpdateSchedule(ctx, id, expectedUpdatedAt, status, progress)
+}
+
+// EditSchedule updates a schedule deadline and assignee.
+func (s *Service) EditSchedule(ctx context.Context, id, expectedUpdatedAt, requester, memberID, dueDate string) error {
+	return s.store.EditSchedule(ctx, id, expectedUpdatedAt, requester, memberID, dueDate)
 }
 
 // ListDocuments returns specification documents for a project.
@@ -306,4 +360,19 @@ func (s *Service) UpdateWeeklyReport(ctx context.Context, id string, sections st
 // ExportWeeklyReportMarkdown renders a safe Markdown report.
 func (s *Service) ExportWeeklyReportMarkdown(ctx context.Context, id string) (string, error) {
 	return s.store.ExportWeeklyReportMarkdown(ctx, id)
+}
+
+// ChangeSchedule applies assignment, progress and acceptance in one transaction.
+func (s *Service) ChangeSchedule(ctx context.Context, c store.ScheduleChange) error {
+	return s.store.ChangeSchedule(ctx, c)
+}
+
+// ScheduleHistory lists a schedule's events in reverse chronological order.
+func (s *Service) ScheduleHistory(ctx context.Context, id string) ([]store.ScheduleEvent, error) {
+	return s.store.ScheduleHistory(ctx, id)
+}
+
+// ScheduleDeliveries lists recent Feishu attempts.
+func (s *Service) ScheduleDeliveries(ctx context.Context) ([]store.ScheduleDelivery, error) {
+	return s.store.ScheduleDeliveries(ctx)
 }

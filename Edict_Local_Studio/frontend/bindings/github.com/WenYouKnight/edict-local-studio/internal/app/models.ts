@@ -5,10 +5,36 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
-export class TechStackSummary {
-    "folderID": string; "revision": number; "name": string; "stack": string[]; "evidence": string[]; "automaticTest": string; "suggestedCommands": string[];
-    constructor($$source: Partial<TechStackSummary> = {}) { this.folderID=""; this.revision=0; this.name=""; this.stack=[]; this.evidence=[]; this.automaticTest=""; this.suggestedCommands=[]; Object.assign(this,$$source); }
-    static createFrom($$source: any = {}): TechStackSummary { return new TechStackSummary(typeof $$source === 'string' ? JSON.parse($$source) : $$source); }
+/**
+ * FeishuConfigStatus omits the saved secret.
+ */
+export class FeishuConfigStatus {
+    "configured": boolean;
+    "appId": string;
+    "openId": string;
+
+    /** Creates a new FeishuConfigStatus instance. */
+    constructor($$source: Partial<FeishuConfigStatus> = {}) {
+        if (!("configured" in $$source)) {
+            this["configured"] = false;
+        }
+        if (!("appId" in $$source)) {
+            this["appId"] = "";
+        }
+        if (!("openId" in $$source)) {
+            this["openId"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FeishuConfigStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FeishuConfigStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FeishuConfigStatus($$parsedSource as Partial<FeishuConfigStatus>);
+    }
 }
 
 export class FlowResult {
@@ -103,6 +129,131 @@ export class Model {
     static createFrom($$source: any = {}): Model {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new Model($$parsedSource as Partial<Model>);
+    }
+}
+
+/**
+ * ReminderRules selects individual notifications or one daily summary.
+ */
+export class ReminderRules {
+    "enabled": boolean;
+    "leadDays": number;
+    "threeDays": boolean;
+    "tomorrow": boolean;
+    "today": boolean;
+    "overdue": boolean;
+    "staleDays": number;
+    "blocked": boolean;
+    "review": boolean;
+    "digest": boolean;
+    "hour": number;
+
+    /** Creates a new ReminderRules instance. */
+    constructor($$source: Partial<ReminderRules> = {}) {
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("leadDays" in $$source)) {
+            this["leadDays"] = 0;
+        }
+        if (!("threeDays" in $$source)) {
+            this["threeDays"] = false;
+        }
+        if (!("tomorrow" in $$source)) {
+            this["tomorrow"] = false;
+        }
+        if (!("today" in $$source)) {
+            this["today"] = false;
+        }
+        if (!("overdue" in $$source)) {
+            this["overdue"] = false;
+        }
+        if (!("staleDays" in $$source)) {
+            this["staleDays"] = 0;
+        }
+        if (!("blocked" in $$source)) {
+            this["blocked"] = false;
+        }
+        if (!("review" in $$source)) {
+            this["review"] = false;
+        }
+        if (!("digest" in $$source)) {
+            this["digest"] = false;
+        }
+        if (!("hour" in $$source)) {
+            this["hour"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReminderRules instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReminderRules {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReminderRules($$parsedSource as Partial<ReminderRules>);
+    }
+}
+
+/**
+ * TechStackSummary describes the technology detected from one authorized folder.
+ * It is advisory and never grants permission to execute a command.
+ */
+export class TechStackSummary {
+    "FolderID": string;
+    "Revision": number;
+    "Name": string;
+    "Stack": string[];
+    "Evidence": string[];
+    "AutomaticTest": string;
+    "SuggestedCommands": string[];
+
+    /** Creates a new TechStackSummary instance. */
+    constructor($$source: Partial<TechStackSummary> = {}) {
+        if (!("FolderID" in $$source)) {
+            this["FolderID"] = "";
+        }
+        if (!("Revision" in $$source)) {
+            this["Revision"] = 0;
+        }
+        if (!("Name" in $$source)) {
+            this["Name"] = "";
+        }
+        if (!("Stack" in $$source)) {
+            this["Stack"] = [];
+        }
+        if (!("Evidence" in $$source)) {
+            this["Evidence"] = [];
+        }
+        if (!("AutomaticTest" in $$source)) {
+            this["AutomaticTest"] = "";
+        }
+        if (!("SuggestedCommands" in $$source)) {
+            this["SuggestedCommands"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TechStackSummary instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TechStackSummary {
+        const $$createField3_0 = $$createType2;
+        const $$createField4_0 = $$createType2;
+        const $$createField6_0 = $$createType2;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("Stack" in $$parsedSource) {
+            $$parsedSource["Stack"] = $$createField3_0($$parsedSource["Stack"]);
+        }
+        if ("Evidence" in $$parsedSource) {
+            $$parsedSource["Evidence"] = $$createField4_0($$parsedSource["Evidence"]);
+        }
+        if ("SuggestedCommands" in $$parsedSource) {
+            $$parsedSource["SuggestedCommands"] = $$createField6_0($$parsedSource["SuggestedCommands"]);
+        }
+        return new TechStackSummary($$parsedSource as Partial<TechStackSummary>);
     }
 }
 

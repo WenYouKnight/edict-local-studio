@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -81,6 +82,13 @@ func (s *Service) develop(ctx context.Context, id, expected string, writable, re
 	if err != nil {
 		return "", err
 	}
+	if !testOnly {
+		for _, a := range areas {
+			if !a.readOnly && a.folder.Frontend() && job.Layout == "" && !strings.Contains(a.folder.Role, "全栈") && !strings.EqualFold(a.folder.Role, "fullstack") {
+				return "", errors.New("未确认页面布局，前端目录只能只读参考")
+			}
+		}
+	}
 	purpose := "编码并测试"
 	scope := job.Title
 	for _, a := range areas {
@@ -108,7 +116,10 @@ func (s *Service) develop(ctx context.Context, id, expected string, writable, re
 		if e != nil || !slices.Equal(current.Folders, p.Folders) {
 			return errors.New("目录授权已变化，请重新选择")
 		}
-		_, e = s.store.Execution(ctx, id, expected, false)
+		currentJob, e := s.store.Execution(ctx, id, expected, false)
+		if e == nil && currentJob != job {
+			return errors.New("确认文档已变化，请重新执行")
+		}
 		return e
 	}
 	if err = verify(); err != nil {
@@ -201,6 +212,14 @@ func (s *Service) develop(ctx context.Context, id, expected string, writable, re
 			changes, e := preparePlan(areas, plan, round > 1)
 			if e != nil {
 				return report, e
+			}
+			for i, files := range changes {
+				for name := range files {
+					ext := strings.ToLower(filepath.Ext(name))
+					if slices.Contains([]string{".tsx", ".jsx", ".vue", ".css", ".html", ".svelte", ".scss"}, ext) && (job.Layout == "" || !areas[i].folder.Frontend()) {
+						return report, errors.New("页面文件须确认布局并在前端或全栈目录中开发")
+					}
+				}
 			}
 			if _, err = s.store.Execution(ctx, id, expected, true); err != nil {
 				return report, err

@@ -196,7 +196,7 @@ func (s *Store) UpdateTaskStatus(ctx context.Context, taskID, status string) (Ta
 	}
 	defer tx.Rollback()
 	var task Task
-	if err := tx.QueryRowContext(ctx, "SELECT status, project_id, COALESCE(document_id, ''), COALESCE(document_version, 0) FROM tasks WHERE id = ?", taskID).Scan(&task.Status, &task.ProjectID, &task.DocumentID, &task.DocumentVersion); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT status, project_id,title,description, COALESCE(document_id, ''), COALESCE(document_version, 0) FROM tasks WHERE id = ?", taskID).Scan(&task.Status, &task.ProjectID, &task.Title, &task.Description, &task.DocumentID, &task.DocumentVersion); err != nil {
 		return Task{}, err
 	}
 	permitted := false
@@ -223,6 +223,11 @@ func (s *Store) UpdateTaskStatus(ctx context.Context, taskID, status string) (Ta
 			return Task{}, errors.New("请先澄清：" + d.Question)
 		}
 		if err = checkDesign(ctx, tx, task.ProjectID, d); status != "ready" && err != nil {
+			return Task{}, err
+		}
+	}
+	if status == "in_progress" || status == "review" || status == "done" {
+		if _, err := checkLayout(ctx, tx, task.ProjectID, task.DocumentID, task.DocumentVersion, task.Title, task.Description); err != nil {
 			return Task{}, err
 		}
 	}

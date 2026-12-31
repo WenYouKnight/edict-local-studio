@@ -46,7 +46,7 @@ func (s *Service) ExportData(ctx context.Context, project string, diagnostic boo
 	if project != "" {
 		kind = "单项目数据"
 	}
-	warning := "含路径和用户输入正文，请检查敏感信息并妥善保存。排除模型凭据、源码和 WebView 本地偏好。"
+	warning := "含附件原件、路径和用户输入正文，请检查敏感信息并妥善保存。排除模型凭据、源码和 WebView 本地偏好。"
 	if diagnostic {
 		kind = "诊断"
 		warning = "只含时间、平台、运行时版本和数据库检查结论。"
@@ -91,7 +91,7 @@ func readBackup() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if path == "" || !approve("读取本地备份", "仅导入可信来源的 Edict JSON 文件。校验值不能证明来源。\n"+path) {
+	if path == "" || !approve("读取本地备份", "仅导入可信来源的 Edict JSON 文件。旧版备份不含附件原件，需要重新添加。校验值不能证明来源。\n"+path) {
 		return nil, errors.New("已取消读取")
 	}
 	f, err := os.Open(path)

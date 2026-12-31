@@ -1,10 +1,10 @@
 # Edict Local Studio
 
-## [下载 Windows 安装包（x64，v0.6.10 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.10-preview/Edict_Local_Studio-amd64-installer.exe)
+## [下载 Windows 安装包（x64，v0.6.14 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.14-preview/Edict_Local_Studio-amd64-installer.exe)
 
 点击上方文字直接下载，双击 `.exe` 按向导安装。当前安装包尚未签名，建议先用样例项目体验。
 
-[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.10-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.10-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
+[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.14-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.14-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
 
 Edict Local Studio 是面向个人工作的本地工作台，首期重点完善软件研发闭环。代码研发使用需求规格、工作区授权、Codex 和测试验证。调研、内容、设计、运营及行政等无代码工作可用工作记录和独立工单跟进，无需创建代码目录或绑定研发规格。
 
@@ -12,13 +12,17 @@ Edict Local Studio 是面向个人工作的本地工作台，首期重点完善�
 
 当前源码包含 Windows 桌面应用原型、本地项目管理、多种 Markdown 文档模板、需求版本与任务追溯、任务看板、工作记录、周报和手动独立工单。独立工单支持自定义部门、角色、交付条件及提交、退回和验收，并提供调研、内容、设计、运营跟进的通用预填模板。它们只预填可编辑文本，不触发 AI 或授权。行业专属表单、状态流程和自动化仍未实现。
 
-上方下载链接指向待发布的 v0.6.10 预览版。工作台自动识别 CC Switch 当前启用的服务，按当前选择使用对应配置，无需重复填写 API Key。文本子任务支持依赖交接与并行处理。代码写入和测试目前要求使用 Codex App Server，其他服务会明确提示能力暂未适配。
+上方下载链接指向v0.6.14 预览版。工作台自动识别 CC Switch 当前启用的服务，按当前选择使用对应配置，无需重复填写 API Key。文本子任务支持依赖交接与并行处理。代码写入和测试目前要求使用 Codex App Server，其他服务会明确提示能力暂未适配。
+
+添加或重新选择文件夹时，工作台在本机根据文件名和 package.json 依赖建议前端、后端或全栈。识别结果可手动修改。已有用途可点击建议直接采用。只需文档时选择「确认并仅保存」。涉及页面的开发需先确认需求，再生成并确认交互线框图。重做布局将使关联未完成任务的验收证据失效。
 
 编码窗口支持按本次选择的目录识别 Go、Vue/TypeScript、Python、Java/Kotlin、Rust 和 C# 技术栈。识别需要用户主动点击并确认一次，只读显示检测依据和测试建议。自动测试当前仅支持 Go WASI，其他技术栈不会自动执行项目命令。
 
 选择项目，输入「修复 calc.go 的加法并补充测试」。工作台在本机根据关键词建议开发或文本模式，可手动切换。项目没有需求文档时先编写需求，已有文档时直接选择并审议。确认文档后即可开始开发，改动范围由工作台根据任务内容自动判断。涉及架构、接口、数据结构或迁移时仍需确认技术设计。新建项目时填写项目目标，会自动生成一份可编辑的初始需求草稿。
 
 ## AI 协作与授权
+
+在看板或需求文档页选择“编写需求文档”。已关联目录默认勾选，可取消无关目录。一次授权涵盖本次只读扫描、将选取的源码片段和已确认附件交给当前服务、起草及独立审议（最多两次模型请求）。请排除含敏感信息的目录。取消所有目录后仅根据描述和资料起草。处理期间可关闭弹窗，在主窗口右上角查看结果或停止请求。请保持应用运行。审议通过仅保存草稿，确认版本仍由用户操作。
 
 关联任务的模型答复中，独立一行的 `[待决策] 问题内容` 会阻塞任务，并将风险记入工作记录。未决产物不会传给下游。请在任务详情核对问题，涉及需求变更时先确认新规格并重新绑定，再开工。
 
@@ -39,6 +43,10 @@ Edict Local Studio 是面向个人工作的本地工作台，首期重点完善�
 每项就绪后点击「选择角色与模型」，核对输入和目的地，单独授权发送。同一数据库最多同时执行两项文本子任务。上游成功后才可预览下游输入。失败或停止后可以重试或改派。暂停计划停止新派发，取消计划或离开页面会请求停止在途子任务。异常退出后最多等待三分钟再重试。执行记录与产物留在原计划内，模型回复不计入已验收交付。
 
 ## 数据备份与恢复
+
+选定项目后添加的附件保存在当前数据目录的 `attachments/<项目ID>/`，正常退出后仍保留。未选项目时仅支持临时文本。取消勾选只影响本次发送，“从项目删除”会删除保存的附件副本。起草与审议合并提交时，确认范围包括这两个步骤。
+
+新版项目包和整库备份（格式 v2）包含附件原件，包括作为资料上传的代码文件，恢复时创建独立副本。旧版程序无法读取 v2 包。旧版 v1 包只有附件记录和已提取文字，恢复后需要重新添加原件。附件内容未经加密，请妥善保管备份。
 
 从 v0.6.3 开始，请关闭旧版并选择非 C 盘的个人专用安装目录。首次启动会复制旧版数据库和加密模型配置，保留原件。若曾切换数据库位置，请先连接对应磁盘。浏览器缓存和界面偏好重新生成。卸载会保留 `data`，重装请选择原安装目录。
 
@@ -93,7 +101,7 @@ Vue 脚本和 JS、TS 支持具名函数或块体箭头函数开头的静态 fet
 
 ## Windows 预览版打包
 
-发布者 WenYouKnight。目标系统为 Windows 10 或 11 x64，需要 Microsoft Edge WebView2 Runtime。推送至 `codex/windows-validation` 时，Windows preview 工作流会构建并验证安装包。工作流产物含 SHA-256 校验文件，不自动发布 Release。当前版本未经签名。
+发布者 WenYouKnight。目标系统为 Windows 10 或 11 x64，需要 Microsoft Edge WebView2 Runtime。推送至 `codex/windows-validation` 时，Windows preview 工作流会构建并验证安装包。工作流产物含 SHA-256 校验文件，分支构建不自动发布，预览标签验证通过后发布 GitHub 预览版。当前版本未经签名。
 
 GitHub 托管的 Windows Server 2025 已验证 0.6.1 首次安装、升级至 0.6.2、重新启动、同版覆盖安装和卸载。升级检查对比程序哈希、注册版本及安装前后的数据库哈希。样本是首次启动创建的数据库，未覆盖全部历史业务数据迁移。
 

@@ -7,7 +7,7 @@ import (
 )
 
 type ExecutionInput struct {
-	ProjectID, Title, Description, Spec, Design string
+	ProjectID, Title, Description, Spec, Design, Layout string
 }
 
 // Execution checks the pinned task and invalidates previous evidence before writing.
@@ -43,6 +43,12 @@ func (s *Store) Execution(ctx context.Context, id, expected string, writing bool
 		if err = tx.QueryRowContext(ctx, body, d.DesignID, d.DesignVersion).Scan(&job.Design); err != nil {
 			return job, err
 		}
+	}
+	if job.Layout, err = checkLayout(ctx, tx, job.ProjectID, doc, version, job.Title, job.Description); err != nil {
+		return job, err
+	}
+	if job.Layout != "" {
+		job.Design += "\n已确认的页面原型（仅按此布局实现）：" + job.Layout
 	}
 	if writing {
 		if err = taskEvent(ctx, tx, id, "binding", "自动编码开始写入，原验收结果失效", 0, "", time.Now().UTC().Format(time.RFC3339Nano)); err != nil {

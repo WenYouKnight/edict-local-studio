@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -40,6 +43,7 @@ type snapshot struct {
 	Version int
 	Project string
 	Tables  map[string]tableData
+	Files   map[string][]byte `json:",omitempty"`
 }
 type envelope struct {
 	SHA256 string
@@ -70,7 +74,8 @@ func (s *Store) Backup(ctx context.Context, project string) ([]byte, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	data := snapshot{1, project, map[string]tableData{}}
+	data := snapshot{Version: 2, Project: project, Tables: map[string]tableData{}, Files: map[string][]byte{}}
+	var encodedSize int
 	for _, table := range backupTables {
 		query := "SELECT * FROM " + table.name
 		var args []any
@@ -98,6 +103,31 @@ func (s *Store) Backup(ctx context.Context, project string) ([]byte, error) {
 				rows.Close()
 				return nil, err
 			}
+			if table.name == "attachments" {
+				id := values[slices.Index(cols, "id")].(string)
+				pid := values[slices.Index(cols, "project_id")].(string)
+				idx := slices.Index(cols, "storage_path")
+				path := values[idx].(string)
+				values[idx] = ""
+				if path != "" {
+					content, e := s.attachmentBytes(pid, path, values[slices.Index(cols, "size")].(int64))
+					if e != nil {
+						rows.Close()
+						return nil, fmt.Errorf("附件 %v 无法备份，请检查原件或重新添加: %w", values[slices.Index(cols, "name")], e)
+					}
+					data.Files[id] = content
+					encodedSize += base64.StdEncoding.EncodedLen(len(content))
+				}
+			}
+			for _, v := range values {
+				if str, ok := v.(string); ok {
+					encodedSize += len(str)
+				}
+			}
+			if encodedSize > 256<<20 {
+				rows.Close()
+				return nil, errors.New("备份超过 256 MiB，请按项目分别导出")
+			}
 			td.Rows = append(td.Rows, values)
 		}
 		rows.Close()
@@ -113,6 +143,9 @@ func (s *Store) Backup(ctx context.Context, project string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(body)+85 > 256<<20 {
+		return nil, errors.New("备份超过 256 MiB，请按项目分别导出")
+	}
 	return json.Marshal(envelope{fmt.Sprintf("%x", sha256.Sum256(body)), body})
 }
 
@@ -120,20 +153,29 @@ func (s *Store) Restore(ctx context.Context, raw []byte, newName string) error {
 	var box envelope
 	var data snapshot
 	invalid := errors.New("备份类型、版本、校验值或数据结构不正确")
-	if json.Unmarshal(raw, &box) != nil || box.SHA256 != fmt.Sprintf("%x", sha256.Sum256(box.Data)) || json.Unmarshal(box.Data, &data) != nil || data.Version != 1 {
+	if json.Unmarshal(raw, &box) != nil || box.SHA256 != fmt.Sprintf("%x", sha256.Sum256(box.Data)) || json.Unmarshal(box.Data, &data) != nil || (data.Version != 1 && data.Version != 2) {
 		return invalid
 	}
-	_, jobs := data.Tables["text_jobs"]
-	_, attempts := data.Tables["text_attempts"]
-	_, templates := data.Tables["ticket_templates"]
-	_, attachments := data.Tables["attachments"]
-	legacyText := !jobs && !attempts && len(data.Tables) == len(backupTables)-4
-	legacyTemplates := !templates && jobs && attempts && len(data.Tables) == len(backupTables)-2
-	legacyAttachments := !attachments && len(data.Tables) == len(backupTables)-1
-	legacy := legacyText
-	if !legacy && !legacyTemplates && !legacyAttachments && len(data.Tables) != len(backupTables) {
+	// 历史版本依次增加子任务、模板和附件。只接受完整的一代，拒绝任意缺表。
+	missing := len(backupTables) - len(data.Tables)
+	if data.Version == 1 {
+		if len(data.Files) != 0 || (missing != 0 && missing != 1 && missing != 2 && missing != 4) {
+			return invalid
+		}
+		for _, name := range []string{"attachments", "ticket_templates", "text_jobs", "text_attempts"}[:missing] {
+			if _, ok := data.Tables[name]; ok {
+				return invalid
+			}
+		}
+	} else if missing != 0 {
 		return invalid
 	}
+	var created []string
+	defer func() {
+		for _, path := range created {
+			_ = os.Remove(path)
+		}
+	}()
 	copyProject := newName != ""
 	if (data.Project != "") != copyProject {
 		return invalid
@@ -162,10 +204,7 @@ func (s *Store) Restore(ctx context.Context, raw []byte, newName string) error {
 	ids := map[string]string{}
 	for _, table := range backupTables {
 		td, ok := data.Tables[table.name]
-		if legacy && (table.name == "text_jobs" || table.name == "text_attempts") || legacyTemplates && table.name == "ticket_templates" {
-			continue
-		}
-		if table.name == "attachments" && legacyAttachments {
+		if !ok && ((missing >= 1 && table.name == "attachments") || (missing >= 2 && table.name == "ticket_templates") || (missing == 4 && (table.name == "text_jobs" || table.name == "text_attempts"))) {
 			continue
 		}
 		if copyProject && (table.name == "agent_roles" || table.name == "approval_history" || table.name == "ticket_templates") && len(td.Rows) > 0 {
@@ -292,6 +331,28 @@ func (s *Store) Restore(ctx context.Context, raw []byte, newName string) error {
 				}
 				args[i] = v
 			}
+			if table.name == "attachments" {
+				oldID, ok := row[index["id"]].(string)
+				pid, valid := args[slices.Index(columns, "project_id")].(string)
+				size, isNumber := args[slices.Index(columns, "size")].(int64)
+				if !ok || !valid || !isNumber || size < 0 || size > 2<<20 {
+					return invalid
+				}
+				// 旧版路径不代表本机文件授权。只使用包内原件，并保留缺失原件的提取文本。
+				path := ""
+				if content, exists := data.Files[oldID]; exists {
+					if content == nil || int64(len(content)) != size {
+						return invalid
+					}
+					path, err = s.WriteAttachmentFile(pid, content)
+					if err != nil {
+						return err
+					}
+					created = append(created, path)
+					delete(data.Files, oldID)
+				}
+				args[slices.Index(columns, "storage_path")] = path
+			}
 			if _, err = tx.ExecContext(ctx, query, args...); err != nil {
 				return fmt.Errorf("恢复 %s 失败: %w", table.name, err)
 			}
@@ -303,5 +364,12 @@ func (s *Store) Restore(ctx context.Context, raw []byte, newName string) error {
 	if count != 0 {
 		return invalid
 	}
-	return tx.Commit()
+	if len(data.Files) != 0 {
+		return invalid
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	created = nil
+	return nil
 }

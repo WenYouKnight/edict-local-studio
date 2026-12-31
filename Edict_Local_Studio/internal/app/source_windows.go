@@ -47,6 +47,11 @@ func sourceName(name string) bool {
 }
 
 func openSources(ctx context.Context, folder store.Folder, all []store.Folder, goOnly bool) (*sourceTree, error) {
+	return scanWorkspace(ctx, folder, all, goOnly, nil)
+}
+
+// A classification pass inspects names and selected manifests without loading source bodies.
+func scanWorkspace(ctx context.Context, folder store.Folder, all []store.Folder, goOnly bool, role *folderSignals) (*sourceTree, error) {
 	dir := filepath.Clean(folder.Path)
 	if !filepath.IsAbs(dir) || len(filepath.VolumeName(dir)) != 2 || filepath.Dir(dir) == dir {
 		return nil, errors.New("只支持本地项目子目录")
@@ -109,6 +114,12 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 			}
 		}
 		if d.IsDir() {
+			if role != nil && name != "." {
+				switch strings.ToLower(d.Name()) {
+				case "coverage", "storybook-static", "__tests__", "testdata", "fixtures", "__fixtures__", "docs", "examples", "__mocks__", "venv", "site-packages":
+					return fs.SkipDir
+				}
+			}
 			switch strings.ToLower(d.Name()) {
 			case "node_modules", "vendor", "dist", "build", "bin", "out", "target", "__pycache__":
 				return fs.SkipDir
@@ -122,6 +133,13 @@ func openSources(ctx context.Context, folder store.Folder, all []store.Folder, g
 			return nil
 		}
 		if !d.Type().IsRegular() {
+			return nil
+		}
+		if role != nil {
+			role.inspect(tree, name)
+			if role.front != "" && role.back != "" {
+				return fs.SkipAll
+			}
 			return nil
 		}
 		if d.Name() == "go.mod" && name != "go.mod" {

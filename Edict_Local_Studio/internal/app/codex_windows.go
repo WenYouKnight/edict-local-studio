@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -244,8 +245,8 @@ func (s *Service) imageInputs(ctx context.Context, projectID string, ids []strin
 		if !strings.HasPrefix(strings.ToLower(attachment.MimeType), "image/") {
 			continue
 		}
-		if _, err := os.Stat(attachment.StoragePath); err != nil {
-			return nil, errors.New("图片附件文件不存在：" + attachment.Name)
+		if err := s.store.CheckAttachmentPath(projectID, attachment.StoragePath); err != nil {
+			return nil, errors.New("图片附件原件缺失或路径无效，请重新添加：" + attachment.Name)
 		}
 		images = append(images, codexImage{Path: attachment.StoragePath})
 	}
@@ -256,6 +257,116 @@ func (s *Service) imageInputs(ctx context.Context, projectID string, ids []strin
 }
 
 func (s *Service) runCodex(ctx context.Context, prompt string, images []codexImage) (string, error) {
+	return s.runTextSession(ctx, prompt, images, "", func(c codexClient) (string, error) {
+		id, err := c.thread()
+		if err != nil {
+			return "", err
+		}
+		return c.turn(id, prompt, images...)
+	})
+}
+
+// DraftRequirement requests one approval for drafting and independent review.
+// Results are draft, review and an optional review error so retries can keep the draft.
+func (s *Service) DraftRequirement(ctx context.Context, projectID string, ids, folders []string, prompt, goal, title, summary, existing string) ([]string, error) {
+	project, err := s.flowProject(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	images, err := s.imageInputs(ctx, projectID, ids)
+	if err != nil {
+		return nil, err
+	}
+	var draft string
+	notice := fmt.Sprintf("仅本次编写《%s》和独立审议，最多两次模型请求，可能分别计费。将发送项目说明、目标和所选资料，审议时还会发送生成的草稿。通过后仅保存为草稿。", title)
+	if existing != "" {
+		notice = "仅本次审议，发送目标、标题、草稿和所选资料，一次请求，可能计费。"
+	}
+	var areas []workArea
+	if len(folders) > 0 {
+		areas, err = selectAreas(project.Folders, nil, folders, true)
+		if err != nil {
+			return nil, err
+		}
+		notice += "\n允许只读扫描以下目录，向当前服务发送目录名称、相对路径和选取的源码片段（可能含敏感信息）。不写入、不执行项目。"
+		for _, a := range areas {
+			notice += "\n" + a.folder.Name + " · " + a.folder.Path
+		}
+	}
+	review, err := s.runTextSession(ctx, prompt, images, notice, func(c codexClient) (string, error) {
+		verify := func() error {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			current, e := s.flowProject(ctx, projectID)
+			if e != nil || !slices.Equal(current.Folders, project.Folders) {
+				return errors.New("项目目录已变化，请重新选择")
+			}
+			return nil
+		}
+		if err := verify(); err != nil {
+			return "", err
+		}
+		if len(areas) > 0 {
+			evidence, e := requirementEvidence(ctx, areas, project.Folders, goal)
+			if e != nil {
+				return "", e
+			}
+			prompt += evidence
+			summary += evidence
+		}
+		if len(prompt) > 256<<10 {
+			return "", errors.New("输入超过 256 KiB，请减少资料")
+		}
+		send := func(role, input string) (string, error) {
+			if err := verify(); err != nil {
+				return "", err
+			}
+			id, e := c.startThread(role)
+			if e != nil {
+				return "", e
+			}
+			return c.turn(id, input, images...)
+		}
+		if existing != "" {
+			draft = existing
+			return reviewRequirement(existing, goal, title, summary, send)
+		}
+		return draftAndReview(ctx, &draft, prompt, goal, title, summary, send)
+	})
+	if err != nil {
+		if draft == "" {
+			return nil, err
+		}
+		return []string{draft, "", err.Error()}, nil
+	}
+	return []string{draft, review, ""}, nil
+}
+
+func draftAndReview(ctx context.Context, draft *string, prompt, goal, title, summary string, send func(string, string) (string, error)) (string, error) {
+	body, err := send("根据用户目标起草需求规格。仅使用已提供的资料。", prompt)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(body) == "" {
+		return "", errors.New("模型未返回正文")
+	}
+	*draft = body
+	if err = ctx.Err(); err != nil {
+		return "", err
+	}
+	return reviewRequirement(body, goal, title, summary, send)
+}
+
+func reviewRequirement(body, goal, title, summary string, send func(string, string) (string, error)) (string, error) {
+	input := strings.Join([]string{"用户目标：" + goal, "文档标题：" + title, "文档正文：" + body, "附件摘要：" + summary}, "\n")
+	if len(input) > 256<<10 {
+		return "", errors.New("审议内容超过 256 KiB，请精简后重新审议")
+	}
+	return send("你是门下省独立审议官。只审议需求文档与目标的一致性、必要性、范围、遗漏、冲突和验收可检查性。第一行只能写通过或退回，后续列出问题和修改建议。不得替用户做业务决定或声称读取了源码。", input)
+}
+
+func (s *Service) runTextSession(ctx context.Context, prompt string, images []codexImage, scope string, run func(codexClient) (string, error)) (string, error) {
 	if strings.TrimSpace(prompt) == "" || len(prompt) > 256<<10 {
 		return "", errors.New("请输入 256 KiB 以内的指令")
 	}
@@ -275,11 +386,19 @@ func (s *Service) runCodex(ctx context.Context, prompt string, images []codexIma
 		return "", errors.New("未找到本机 Codex，请安装桌面版后重试")
 	}
 	notice := "沿用 CC Switch 当前启用的 Codex 服务「" + switchInfo.provider + "」。"
-	mediaNotice := "只处理文本，禁止工具和项目访问。"
+	mediaNotice := "模型只能处理提供的内容，禁止调用工具。"
 	if len(images) > 0 {
-		mediaNotice = fmt.Sprintf("将同时发送 %d 个已确认的本地图片附件，禁止工具和项目访问。", len(images))
+		mediaNotice = fmt.Sprintf("将同时发送 %d 个已确认的本地图片附件，禁止调用工具。", len(images))
 	}
-	if !s.consent(ctx, "交给 Codex 执行", path, notice+"\n将输入内容发送给当前模型，可能消耗额度。"+mediaNotice) {
+	purpose := "交给 Codex 执行"
+	if scope != "" {
+		purpose = "需求起草与审议 · 仅本次"
+		if strings.HasPrefix(scope, "页面原型") {
+			purpose = "生成页面原型 · 仅本次"
+		}
+		notice += "\n" + scope
+	}
+	if !s.consent(ctx, purpose, path, notice+"\n将输入内容发送给当前模型，可能消耗额度。"+mediaNotice) {
 		return "", errors.New("已取消发送")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
@@ -293,13 +412,7 @@ func (s *Service) runCodex(ctx context.Context, prompt string, images []codexIma
 		return "", err
 	}
 	defer os.RemoveAll(dir)
-	result, err := withCodex(ctx, path, dir, func(c codexClient) (string, error) {
-		id, err := c.thread()
-		if err != nil {
-			return "", err
-		}
-		return c.turn(id, prompt, images...)
-	})
+	result, err := withCodex(ctx, path, dir, run)
 	if ctx.Err() != nil {
 		return "", errors.New("执行已停止或超时，可重试")
 	}

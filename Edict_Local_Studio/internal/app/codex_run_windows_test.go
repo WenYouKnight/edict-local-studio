@@ -74,12 +74,76 @@ func TestImageInputsAreProjectScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err = s.imageInputs(ctx, project.ID, []string{attachment.ID}); err == nil {
+		t.Fatal("image outside the project library should be rejected")
+	}
+	if err = s.DeleteAttachment(ctx, project.ID, attachment.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(path); err != nil {
+		t.Fatal("external image must remain", err)
+	}
+	attachment, err = s.SaveAttachment(ctx, project.ID, "image.png", "image/png", "c3ludGhldGlj", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path = attachment.StoragePath
 	images, err := s.imageInputs(ctx, project.ID, []string{attachment.ID})
 	if err != nil || len(images) != 1 || images[0].Path != path {
 		t.Fatalf("current project image = %#v, error %v", images, err)
 	}
 	if _, err = s.imageInputs(ctx, other.ID, []string{attachment.ID}); err == nil {
 		t.Fatal("image from another project should be rejected")
+	}
+}
+
+func TestDraftAndReview(t *testing.T) {
+	for _, mode := range []string{"ok", "cancel", "empty", "oversize", "error"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var draft, first string
+			calls := 0
+			review, err := draftAndReview(ctx, &draft, "起草", "目标", "标题", "资料", func(role, input string) (string, error) {
+				calls++
+				if calls == 1 {
+					first = role
+					if mode == "cancel" {
+						cancel()
+					}
+					if mode == "empty" {
+						return " ", nil
+					}
+					if mode == "oversize" {
+						return strings.Repeat("x", 256<<10), nil
+					}
+					return "正文内容", nil
+				}
+				if first == role || !strings.Contains(input, "正文内容") || !strings.Contains(input, "资料") {
+					t.Fatal("独立审议输入异常")
+				}
+				if mode == "error" {
+					return "", context.DeadlineExceeded
+				}
+				return "通过", nil
+			})
+			if mode == "ok" {
+				if err != nil || review != "通过" || calls != 2 {
+					t.Fatal(review, err, calls)
+				}
+				return
+			}
+			if err == nil || review != "" {
+				t.Fatal("失败不得通过")
+			}
+			if mode == "error" {
+				if draft != "正文内容" || calls != 2 {
+					t.Fatal("应保留草稿")
+				}
+			} else if calls != 1 {
+				t.Fatal("不应发起第二次请求")
+			}
+		})
 	}
 }
 

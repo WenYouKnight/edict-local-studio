@@ -126,6 +126,9 @@ func (s *Store) EditTask(ctx context.Context, id, expected, title, description s
 		if err = checkDesign(ctx, tx, project, d); err != nil {
 			return err
 		}
+		if _, err = checkLayout(ctx, tx, project, doc, version, title, description); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, "INSERT INTO task_owners(task_id,department,owner) VALUES(?,?,?) ON CONFLICT(task_id) DO UPDATE SET department=excluded.department,owner=excluded.owner", id, d.Department, d.Owner)
 		if err != nil {
 			return err

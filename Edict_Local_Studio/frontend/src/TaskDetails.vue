@@ -2,10 +2,12 @@
 import {computed,ref,watch} from 'vue'
 import {EditTask,CreateDocument,ConfirmDocument,CreateTask,RebindTaskDocument,UpdateTaskStatus,Models,RunCodex,AskModel} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/app/service'
 import type {Model} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/app/models'
+import LayoutPreview from './LayoutPreview.vue'
+import {layouts,needsLayout,clientFolder} from './layout'
 import {nextStep} from './taskStart'
-import type {Task,Document} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
-const props=defineProps<{task:Task,documents:Document[],outline:string}>()
-const emit=defineEmits<{saved:[message:string,startedId?:string,direct?:boolean],dispatch:[title:string,description:string],document:[doc:Document]}>()
+import type {Task,Document,Folder} from '../bindings/github.com/WenYouKnight/edict-local-studio/internal/store/models'
+const props=defineProps<{task:Task,documents:Document[],folders:Folder[],generating:boolean,outline:string}>()
+const emit=defineEmits<{generate:[spec:Document,folders:string[],feedback:string],saved:[message:string,startedId?:string,direct?:boolean],dispatch:[title:string,description:string],document:[doc:Document]}>()
 const direct=!props.task.id&&!!props.task.description
 const current=ref(props.task)
 const title=ref(props.task.title)
@@ -16,9 +18,21 @@ const key=ref(details.value.designId ? details.value.designId+':'+details.value.
 const design=computed(()=>designs.value.find(d=>d.id+':'+d.version===key.value))
 const specKey=ref(props.task.documentId ? props.task.documentId+':'+props.task.documentVersion : '')
 const specs=computed(()=>props.documents.filter(d=>d.projectId===props.task.projectId && ['需求规格','缺陷规格'].includes(d.kind) &&
- (d.status==='confirmed'||(d.status==='draft'&&!props.documents.some(x=>x.id===d.id&&x.version>d.version)))))
+ !props.documents.some(x=>x.id===d.id&&x.version>d.version)))
 const spec=computed(()=>specs.value.find(d=>d.id+':'+d.version===specKey.value))
-const missing=computed(()=>nextStep(spec.value?.status==='confirmed',{...details.value,designId:design.value?.id||''}))
+const history=computed(()=>spec.value?layouts(props.documents,spec.value):[])
+const manual=ref(false)
+watch(specKey,()=>manual.value=false)
+const withUI=computed(()=>manual.value||history.value.length>0||needsLayout([title.value,description.value,spec.value?.title,spec.value?.body].join('\n')))
+const layoutStep=computed(()=>!withUI.value?'':!props.folders.some(clientFolder)?'请关联前端目录':props.generating?'原型生成中':history.value[0]?.status!=='confirmed'?'请确认页面布局':'')
+async function approveLayout(doc:Document){
+ busy.value=true
+ error.value=''
+ try{emit('document',await ConfirmDocument(doc.id,doc.version))}
+ catch(e){error.value=String(e)}
+ finally{busy.value=false}
+}
+const missing=computed(()=>(spec.value?.status==='confirmed'&&layoutStep.value)||nextStep(spec.value?.status==='confirmed',{...details.value,designId:design.value?.id||''}))
 const hasRequirements=computed(()=>specs.value.length>0)
 const autoImpact=computed(()=>{
  const text=(title.value+'\n'+description.value).toLowerCase()
@@ -95,7 +109,8 @@ async function draftDesignWithAI(){
   writing.value=true
  }catch(e){error.value=String(e)}finally{aiWriting.value=false}
 }
-defineExpose({selectDraft,busy})
+function syncTask(task:Task){if(current.value.id===task.id)current.value=task}
+defineExpose({selectDraft,busy,syncTask})
 async function save(start=false){
  if(busy.value || !title.value || (start && missing.value))return
  busy.value=true
@@ -138,7 +153,12 @@ async function save(start=false){
     <details v-if="specReviewText" open><summary>门下省审议结果</summary><pre>{{specReviewText}}</pre></details>
    </div>
    <details v-else-if="spec"><summary>查看需求正文</summary><pre>{{spec.body}}</pre></details>
-   <p class="modal-note">改动范围由工作台根据任务内容自动判断，需要技术设计时会提示补齐。</p>
+   <template v-if="spec?.status==='confirmed'">
+    <p class="modal-note">需求 v{{spec.version}} 已确认 · {{withUI?'涉及页面，需确认布局':'未识别到页面改动，跳过 UI 设计'}}{{autoImpact==='design'?' · 需技术设计':''}}</p>
+    <button type="button" v-if="!withUI" class="text-button" @click="manual=true">涉及页面，补充原型</button>
+    <LayoutPreview v-else :key="specKey" :history="history" :folders="folders" :running="generating" @generate="(ids,note)=>spec&&emit('generate',spec,ids,note)" @approve="approveLayout"/>
+   </template>
+   <p v-else-if="specKey&&!spec">绑定的需求已有新修订，请选择最新版本。</p>
    <details :open="!!task.details.question">
    <summary>更多设置</summary>
    <label>说明<textarea v-model="description" rows="2"></textarea></label>
@@ -150,7 +170,7 @@ async function save(start=false){
    <label>待决问题<textarea v-model.trim="details.question" rows="2"></textarea></label>
    <details v-if="task.documentBindings?.length"><summary>需求版本历史</summary><div v-for="b in task.documentBindings">{{b.title}} · v{{b.version}}</div></details>
    </details>
-   <template v-if="details.impact==='design'">
+   <template v-if="details.impact==='design' && spec?.status==='confirmed'">
    <label>技术设计<select v-model="key"><option value="">{{details.impact==='design'?'开工前须绑定已确认设计':'未绑定'}}</option><option v-for="d in designs" :key="d.id+':'+d.version" :value="d.id+':'+d.version">{{d.title}} · v{{d.version}}</option></select></label>
    <button type="button" class="text-button" @click="writing=!writing">{{writing?'收起编辑器':'新建技术设计'}}</button>
    <button type="button" class="text-button" :disabled="aiWriting" @click="draftDesignWithAI">{{aiWriting?'正在起草…':'AI 起草技术设计'}}</button>
@@ -171,7 +191,7 @@ async function save(start=false){
   <p v-if="error" role="alert">{{error}}</p>
   <div v-if="task.status!=='done'" class="modal-actions">
    <button class="button secondary" :disabled="busy || (writing && details.impact==='design') || spec?.status==='draft'">保存任务</button>
-   <template v-if="['needs_info','ready','blocked'].includes(task.status)">
+   <template v-if="['needs_info','ready','blocked'].includes(current.status)">
     <button type="button" class="button primary" :disabled="busy || !!missing || !title || (writing && details.impact==='design')" @click="save(true)">{{missing || (direct?'开始开发':task.status==='blocked'?'解除阻塞并开工':'开始开发')}}</button>
    </template>
   </div>

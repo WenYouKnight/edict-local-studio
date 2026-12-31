@@ -23,6 +23,30 @@ export function ListAttachments(projectID: string): $CancellablePromise<store$0.
 export function DeleteAttachment(projectID: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(2680048170, projectID, id);
 }
+/**
+ * DraftRequirement requests one approval for drafting and independent review.
+ * Results are draft, review and an optional review error so retries can keep the draft.
+ */
+export function DraftRequirement(projectID: string, ids: string[], folders: string[], prompt: string, goal: string, title: string, summary: string, existing: string): $CancellablePromise<string[]> {
+    return $Call.ByID(604552450, projectID, ids, folders, prompt, goal, title, summary, existing).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/** DraftLayout generates an unconfirmed layout after consent. */
+export function DraftLayout(projectID: string, documentID: string, version: number, folders: string[], feedback: string): $CancellablePromise<store$0.Document> {
+    return $Call.ByID(1685488125, projectID, documentID, version, folders, feedback).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/** ChooseProjectFolder returns path, suggested role and local evidence. */
+export function ChooseProjectFolder(): $CancellablePromise<string[]> {
+    return $Call.ByID(3883553902).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
 export function RunCodexWithAttachments(prompt: string, projectID: string, attachmentIDs: string[]): $CancellablePromise<string> {
     return $Call.ByID(3657865106, prompt, projectID, attachmentIDs);
 }

@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"github.com/google/uuid"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"html"
 	"io"
@@ -133,12 +132,8 @@ func (s *Service) SaveAttachment(ctx context.Context, projectID, name, mimeType,
 	if projectID == "" {
 		return store.Attachment{}, errors.New("项目不能为空")
 	}
-	dir := filepath.Join(s.dataDir, "attachments", projectID)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return store.Attachment{}, err
-	}
-	path := filepath.Join(dir, uuid.NewString()+".bin")
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	path, err := s.store.WriteAttachmentFile(projectID, data)
+	if err != nil {
 		return store.Attachment{}, err
 	}
 	a, err := s.store.SaveAttachment(ctx, projectID, name, mimeType, path, extractedText, int64(len(data)))
@@ -196,14 +191,8 @@ func (s *Service) ListAttachments(ctx context.Context, projectID string) ([]stor
 
 // DeleteAttachment removes a project attachment and its local file.
 func (s *Service) DeleteAttachment(ctx context.Context, projectID, id string) error {
-	path, err := s.store.DeleteAttachment(ctx, projectID, id)
-	if err != nil {
-		return err
-	}
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	return nil
+	_, err := s.store.DeleteAttachment(ctx, projectID, id)
+	return err
 }
 
 // ConfirmDocument confirms a document after checking its required sections.

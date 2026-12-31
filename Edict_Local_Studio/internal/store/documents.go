@@ -36,6 +36,11 @@ func (s *Store) CreateDocument(ctx context.Context, projectID, title, kind, body
 	if projectID == "" || kind == "" || body == "" {
 		return Document{}, errors.New("project, document type, and content are required")
 	}
+	if kind == "页面原型" {
+		if err = validateLayout(body); err != nil {
+			return Document{}, err
+		}
+	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	document := Document{ID: uuid.NewString(), ProjectID: projectID, Title: title, Kind: kind, Body: body,
 		Status: "draft", Version: 1, CreatedAt: now}
@@ -51,6 +56,9 @@ func (s *Store) CreateDocument(ctx context.Context, projectID, title, kind, body
 	if _, err := tx.ExecContext(ctx, "INSERT INTO document_versions(document_id, version, body, status, created_at) VALUES(?, 1, ?, 'draft', ?)",
 		document.ID, document.Body, now); err != nil {
 		return Document{}, fmt.Errorf("create document version: %w", err)
+	}
+	if err = invalidateLayout(ctx, tx, document); err != nil {
+		return Document{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Document{}, fmt.Errorf("commit document: %w", err)
@@ -78,10 +86,18 @@ func (s *Store) ReviseDocument(ctx context.Context, documentID, body string) (Do
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) + 1 FROM document_versions WHERE document_id = ?", documentID).Scan(&document.Version); err != nil {
 		return Document{}, fmt.Errorf("read document version: %w", err)
 	}
+	if document.Kind == "页面原型" {
+		if err = validateLayout(body); err != nil {
+			return Document{}, err
+		}
+	}
 	document.Body, document.Status = body, "draft"
 	if _, err := tx.ExecContext(ctx, "INSERT INTO document_versions(document_id, version, body, status, created_at) VALUES(?, ?, ?, 'draft', ?)",
 		document.ID, document.Version, body, time.Now().UTC().Format(time.RFC3339)); err != nil {
 		return Document{}, fmt.Errorf("create document revision: %w", err)
+	}
+	if err = invalidateLayout(ctx, tx, document); err != nil {
+		return Document{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Document{}, fmt.Errorf("commit document revision: %w", err)
@@ -160,6 +176,8 @@ func sectionName(line string) string {
 func validateSpecification(kind, body string) error {
 	var required []string
 	switch kind {
+	case "页面原型":
+		return validateLayout(body)
 	case "需求规格":
 		required = []string{"目标与背景", "范围与约束", "预期行为", "验收标准"}
 	case "缺陷规格":

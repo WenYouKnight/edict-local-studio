@@ -1,10 +1,10 @@
 # Edict Local Studio
 
-## [下载 Windows 安装包（x64，v0.6.14 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.14-preview/Edict_Local_Studio-amd64-installer.exe)
+## [下载 Windows 安装包（x64，v0.6.16 预览版）](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.16-preview/Edict_Local_Studio-amd64-installer.exe)
 
 点击上方文字直接下载，双击 `.exe` 按向导安装。当前安装包尚未签名，建议先用样例项目体验。
 
-[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.14-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.14-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
+[版本说明](https://github.com/WenYouKnight/edict-local-studio/releases/tag/v0.6.16-preview) · [下载 SHA-256 校验文件](https://github.com/WenYouKnight/edict-local-studio/releases/download/v0.6.16-preview/Edict_Local_Studio-amd64-installer.exe.sha256)
 
 Edict Local Studio 是面向个人工作的本地工作台，首期重点完善软件研发闭环。代码研发使用需求规格、工作区授权、Codex 和测试验证。调研、内容、设计、运营及行政等无代码工作可用工作记录和独立工单跟进，无需创建代码目录或绑定研发规格。
 
@@ -12,7 +12,7 @@ Edict Local Studio 是面向个人工作的本地工作台，首期重点完善�
 
 当前源码包含 Windows 桌面应用原型、本地项目管理、多种 Markdown 文档模板、需求版本与任务追溯、任务看板、工作记录、周报和手动独立工单。独立工单支持自定义部门、角色、交付条件及提交、退回和验收，并提供调研、内容、设计、运营跟进的通用预填模板。它们只预填可编辑文本，不触发 AI 或授权。行业专属表单、状态流程和自动化仍未实现。
 
-上方下载链接指向v0.6.14 预览版。工作台自动识别 CC Switch 当前启用的服务，按当前选择使用对应配置，无需重复填写 API Key。文本子任务支持依赖交接与并行处理。代码写入和测试目前要求使用 Codex App Server，其他服务会明确提示能力暂未适配。
+上方下载链接指向v0.6.16 预览版。工作台自动识别 CC Switch 当前启用的服务，按当前选择使用对应配置，无需重复填写 API Key。文本子任务支持依赖交接与并行处理。代码写入和测试目前要求使用 Codex App Server，其他服务会明确提示能力暂未适配。
 
 添加或重新选择文件夹时，工作台在本机根据文件名和 package.json 依赖建议前端、后端或全栈。识别结果可手动修改。已有用途可点击建议直接采用。只需文档时选择「确认并仅保存」。涉及页面的开发需先确认需求，再生成并确认交互线框图。重做布局将使关联未完成任务的验收证据失效。
 
